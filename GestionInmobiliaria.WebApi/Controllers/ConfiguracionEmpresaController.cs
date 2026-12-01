@@ -103,6 +103,9 @@ public class ConfiguracionEmpresaController : ControllerBase
             ? (EstrategiaAsignacionLeads)request.EstrategiaAsignacionLeads
             : EstrategiaAsignacionLeads.Manual;
 
+        if (!string.IsNullOrWhiteSpace(request.MercadoPagoAccessToken))
+            config.MercadoPagoAccessToken = request.MercadoPagoAccessToken.Trim();
+
         config.FechaActualizacion = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
@@ -139,5 +142,6 @@ public class ConfiguracionEmpresaController : ControllerBase
         EmailNombreRemitente = c.EmailNombreRemitente,
         // Password no se devuelve — solo indicamos si está configurada
         EstrategiaAsignacionLeads = (int)c.EstrategiaAsignacionLeads,
+        MercadoPagoConfigurado = !string.IsNullOrWhiteSpace(c.MercadoPagoAccessToken),
     };
 }

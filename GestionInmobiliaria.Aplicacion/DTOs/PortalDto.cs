@@ -9,6 +9,10 @@ public class PortalInquilinoDto
     public PortalContratoDto? Contrato { get; set; }
     public List<PortalPagoDto> Pagos { get; set; } = [];
     public List<PortalGastoDto> Gastos { get; set; } = [];
+
+    // true solo si la inmobiliaria ya configuró su Access Token de Mercado Pago — si no, el Portal
+    // no muestra el botón "Pagar ahora" (ver ConfiguracionEmpresa.MercadoPagoAccessToken).
+    public bool PagoOnlineDisponible { get; set; }
 }
 
 public class PortalContratoDto
@@ -23,6 +27,7 @@ public class PortalContratoDto
 
 public class PortalPagoDto
 {
+    public int PagoId { get; set; }
     public int NumeroCuota { get; set; }
     public DateTime Periodo { get; set; }
     public decimal MontoEsperado { get; set; }
@@ -40,6 +45,19 @@ public class PortalGastoDto
     public decimal Monto { get; set; }
     public DateTime Fecha { get; set; }
     public string Estado { get; set; } = string.Empty;
+}
+
+public class CrearPreferenciaPagoRequest
+{
+    // Base de la URL del propio Portal (ej: https://app.vercel.app/portal/inquilino/{token}), la
+    // manda el frontend porque es el único que sabe en qué dominio/preview está corriendo — el
+    // backend solo le agrega el query param de resultado (?pago=exito|pendiente|error).
+    public string RetornoUrlBase { get; set; } = string.Empty;
+}
+
+public class PreferenciaPagoDto
+{
+    public string InitPoint { get; set; } = string.Empty;
 }
 
 public class PortalPropietarioDto

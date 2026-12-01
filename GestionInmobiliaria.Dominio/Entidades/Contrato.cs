@@ -39,6 +39,7 @@ public enum MedioPago
     Debito = 2,
     Credito = 3,
     Cheque = 4,
+    MercadoPago = 5,
 }
 
 public class Contrato : IAuditable

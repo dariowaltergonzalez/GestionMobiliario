@@ -3,7 +3,7 @@ import { Loader2, Save, Check, Eye, EyeOff } from 'lucide-react'
 import DashboardLayout from '../../../components/layout/DashboardLayout'
 import { getConfiguracion, updateConfiguracion, ESTRATEGIAS_ASIGNACION_LEADS, type UpdateConfiguracionRequest } from '../../../api/configuracion'
 
-type FormData = UpdateConfiguracionRequest & { emailSmtpPassword: string }
+type FormData = UpdateConfiguracionRequest & { emailSmtpPassword: string; mercadoPagoAccessToken: string }
 
 const formVacio: FormData = {
   nombreComercial: '', razonSocial: '', cuit: '', condicionFiscal: '',
@@ -13,6 +13,7 @@ const formVacio: FormData = {
   emailHabilitado: false, emailSmtpHost: '', emailSmtpPuerto: 587,
   emailSmtpUsuario: '', emailSmtpPassword: '', emailNombreRemitente: '',
   estrategiaAsignacionLeads: 1,
+  mercadoPagoAccessToken: '',
 }
 
 const Input = ({ label, ...props }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
@@ -40,12 +41,15 @@ export default function ConfiguracionPage() {
   const [error, setError] = useState('')
   const [mostrarPassword, setMostrarPassword] = useState(false)
   const [tienePasswordGuardada, setTienePasswordGuardada] = useState(false)
+  const [mostrarTokenMp, setMostrarTokenMp] = useState(false)
+  const [tieneTokenMpGuardado, setTieneTokenMpGuardado] = useState(false)
 
   useEffect(() => {
     getConfiguracion().then(res => {
       if (res.success && res.data) {
         const d = res.data
         setTienePasswordGuardada(!!d.emailSmtpUsuario)
+        setTieneTokenMpGuardado(d.mercadoPagoConfigurado)
         setForm({
           nombreComercial: d.nombreComercial ?? '',
           razonSocial: d.razonSocial ?? '',
@@ -72,6 +76,7 @@ export default function ConfiguracionPage() {
           emailSmtpPassword: '',
           emailNombreRemitente: d.emailNombreRemitente ?? '',
           estrategiaAsignacionLeads: d.estrategiaAsignacionLeads || 1,
+          mercadoPagoAccessToken: '',
         })
       }
     }).catch(() => setError('No se pudo cargar la configuración.'))
@@ -89,10 +94,12 @@ export default function ConfiguracionPage() {
     try {
       const payload: UpdateConfiguracionRequest = { ...form }
       if (!payload.emailSmtpPassword) delete payload.emailSmtpPassword
+      if (!payload.mercadoPagoAccessToken) delete payload.mercadoPagoAccessToken
       await updateConfiguracion(payload)
       setGuardado(true)
       setTienePasswordGuardada(!!form.emailSmtpUsuario)
-      setForm(f => ({ ...f, emailSmtpPassword: '' }))
+      if (form.mercadoPagoAccessToken) setTieneTokenMpGuardado(true)
+      setForm(f => ({ ...f, emailSmtpPassword: '', mercadoPagoAccessToken: '' }))
       setTimeout(() => setGuardado(false), 3000)
     } catch {
       setError('No se pudo guardar la configuración.')
@@ -281,6 +288,42 @@ export default function ConfiguracionPage() {
                 />
               </div>
             )}
+          </Seccion>
+
+          <Seccion titulo="Cobro online (Mercado Pago)">
+            <p className="text-xs text-gray-500 -mt-2">
+              Pegá tu propio Access Token de producción de Mercado Pago (Tu negocio → Configuración →
+              Credenciales, en el panel de Mercado Pago) para que tus inquilinos puedan pagar la cuota
+              desde el Portal de Autoservicio con un botón "Pagar ahora". La plata entra directo a TU
+              cuenta de Mercado Pago, nunca pasa por nosotros.
+            </p>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">
+                Access Token
+                {tieneTokenMpGuardado && !form.mercadoPagoAccessToken && (
+                  <span className="ml-2 text-green-600 font-normal">● Configurado</span>
+                )}
+              </label>
+              <div className="relative">
+                <input
+                  type={mostrarTokenMp ? 'text' : 'password'}
+                  value={form.mercadoPagoAccessToken}
+                  onChange={e => set('mercadoPagoAccessToken', e.target.value)}
+                  placeholder={tieneTokenMpGuardado ? 'Dejá vacío para no cambiarlo' : 'APP_USR-xxxxxxxx-xxxxxx-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-xxxxxxxx'}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 pr-10 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-blue-900 transition"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMostrarTokenMp(p => !p)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {mostrarTokenMp ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              <p className="text-xs text-gray-400 mt-1">
+                Si lo dejás vacío, el botón "Pagar ahora" simplemente no se muestra en el Portal.
+              </p>
+            </div>
           </Seccion>
 
           <div className="flex justify-end">

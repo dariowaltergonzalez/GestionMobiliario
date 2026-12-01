@@ -11,6 +11,7 @@ export interface PortalContratoDto {
 }
 
 export interface PortalPagoDto {
+  pagoId: number
   numeroCuota: number
   periodo: string
   montoEsperado: number
@@ -37,6 +38,7 @@ export interface PortalInquilinoDto {
   contrato: PortalContratoDto | null
   pagos: PortalPagoDto[]
   gastos: PortalGastoDto[]
+  pagoOnlineDisponible: boolean
 }
 
 export interface PortalAbonoDto {
@@ -79,5 +81,13 @@ export const getPortalInquilino = async (token: string) => {
 
 export const getPortalPropietario = async (token: string) => {
   const res = await client.get<ApiResponse<PortalPropietarioDto>>(`/api/portal/propietario/${token}`)
+  return res.data
+}
+
+export const crearPreferenciaPago = async (token: string, pagoId: number, retornoUrlBase: string) => {
+  const res = await client.post<ApiResponse<{ initPoint: string }>>(
+    `/api/portal/inquilino/${token}/pagos/${pagoId}/preferencia-pago`,
+    { retornoUrlBase }
+  )
   return res.data
 }

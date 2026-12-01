@@ -4,6 +4,7 @@ using GestionInmobiliaria.Dominio.Entidades;
 using GestionInmobiliaria.Infraestructura.Persistencia;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using TokenPortalHelper = GestionInmobiliaria.Dominio.Common.TokenPortal;
 
 namespace GestionInmobiliaria.WebApi.Controllers;
@@ -21,11 +22,17 @@ public class PortalController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
     private readonly IPunitorioService _punitorio;
+    private readonly IMercadoPagoService _mercadoPago;
+    private readonly ILogger<PortalController> _logger;
 
-    public PortalController(ApplicationDbContext context, IPunitorioService punitorio)
+    public PortalController(
+        ApplicationDbContext context, IPunitorioService punitorio, IMercadoPagoService mercadoPago,
+        ILogger<PortalController> logger)
     {
         _context = context;
         _punitorio = punitorio;
+        _mercadoPago = mercadoPago;
+        _logger = logger;
     }
 
     [HttpGet("inquilino/{token}")]
@@ -49,6 +56,7 @@ public class PortalController : ControllerBase
             LogoUrl = empresa?.LogoUrl,
             InquilinoNombre = inquilino.Nombre,
             InquilinoApellido = inquilino.Apellido,
+            PagoOnlineDisponible = !string.IsNullOrWhiteSpace(empresa?.MercadoPagoAccessToken),
         };
 
         var contrato = await _context.Contratos.IgnoreQueryFilters()
@@ -81,6 +89,7 @@ public class PortalController : ControllerBase
                 var punitorio = await _punitorio.CalcularAsync(pago);
                 dto.Pagos.Add(new PortalPagoDto
                 {
+                    PagoId = pago.Id,
                     NumeroCuota = pago.NumeroCuota,
                     Periodo = pago.Periodo,
                     MontoEsperado = pago.MontoEsperado,
@@ -111,6 +120,61 @@ public class PortalController : ControllerBase
         }
 
         return Ok(ApiResponse<PortalInquilinoDto>.Ok(dto));
+    }
+
+    [HttpPost("inquilino/{token}/pagos/{pagoId}/preferencia-pago")]
+    public async Task<IActionResult> CrearPreferenciaPago(string token, int pagoId, [FromBody] CrearPreferenciaPagoRequest request)
+    {
+        var tenantId = TokenPortalHelper.ParsearTenantId(token);
+        if (tenantId is null)
+            return NotFound(ApiResponse<PreferenciaPagoDto>.Fail("Link inválido."));
+
+        var inquilino = await _context.Inquilinos.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(i => i.TenantId == tenantId && i.TokenPortal == token && i.Activo);
+        if (inquilino is null)
+            return NotFound(ApiResponse<PreferenciaPagoDto>.Fail("Link inválido."));
+
+        var empresa = await _context.ConfiguracionEmpresa.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(c => c.TenantId == tenantId);
+        if (string.IsNullOrWhiteSpace(empresa?.MercadoPagoAccessToken))
+            return BadRequest(ApiResponse<PreferenciaPagoDto>.Fail("El cobro online no está disponible en este momento."));
+
+        var pago = await _context.Pagos.IgnoreQueryFilters()
+            .Include(p => p.Contrato).ThenInclude(c => c.Propiedad)
+            .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == pagoId);
+
+        // Mismo criterio de pertenencia que el resto del Portal: la cuota tiene que ser de ESTE
+        // inquilino y de un contrato Vigente — nunca confiar en que el pagoId del cliente sea válido.
+        if (pago is null || pago.Contrato.InquilinoRefId != inquilino.Id || pago.Contrato.Estado != EstadoContrato.Vigente)
+            return NotFound(ApiResponse<PreferenciaPagoDto>.Fail("Cuota no encontrada."));
+
+        if (pago.Estado == EstadoPago.Pagado)
+            return BadRequest(ApiResponse<PreferenciaPagoDto>.Fail("Esta cuota ya está pagada."));
+
+        if (string.IsNullOrWhiteSpace(request.RetornoUrlBase))
+            return BadRequest(ApiResponse<PreferenciaPagoDto>.Fail("Falta la URL de retorno."));
+
+        var punitorio = await _punitorio.CalcularAsync(pago);
+        var monto = pago.MontoEsperado + punitorio.Monto;
+
+        var separador = request.RetornoUrlBase.Contains('?') ? "&" : "?";
+        var notificationUrl = $"{Request.Scheme}://{Request.Host}/api/webhooks/mercadopago?tenantId={tenantId}";
+
+        var resultado = await _mercadoPago.CrearPreferenciaAsync(
+            accessToken: empresa.MercadoPagoAccessToken,
+            externalReference: pago.Id.ToString(),
+            titulo: $"Cuota {pago.NumeroCuota} — {pago.Contrato.Propiedad.Direccion}",
+            monto: monto,
+            moneda: pago.Contrato.Moneda.ToString(),
+            notificationUrl: notificationUrl,
+            successUrl: $"{request.RetornoUrlBase}{separador}pago=exito&pagoId={pago.Id}",
+            pendingUrl: $"{request.RetornoUrlBase}{separador}pago=pendiente&pagoId={pago.Id}",
+            failureUrl: $"{request.RetornoUrlBase}{separador}pago=error&pagoId={pago.Id}");
+
+        if (resultado.InitPoint is null)
+            return BadRequest(ApiResponse<PreferenciaPagoDto>.Fail(resultado.Error ?? "No se pudo iniciar el pago."));
+
+        return Ok(ApiResponse<PreferenciaPagoDto>.Ok(new PreferenciaPagoDto { InitPoint = resultado.InitPoint }));
     }
 
     [HttpGet("propietario/{token}")]

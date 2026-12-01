@@ -29,6 +29,7 @@ export interface ConfiguracionEmpresaDto {
   emailSmtpUsuario: string | null
   emailNombreRemitente: string | null
   estrategiaAsignacionLeads: number
+  mercadoPagoConfigurado: boolean
 }
 
 export const ESTRATEGIAS_ASIGNACION_LEADS: Record<number, { label: string; descripcion: string }> = {
@@ -61,8 +62,9 @@ export const getConfiguracion = async () => {
   return res.data
 }
 
-export interface UpdateConfiguracionRequest extends Omit<ConfiguracionEmpresaDto, 'id' | 'fechaActualizacion'> {
+export interface UpdateConfiguracionRequest extends Omit<ConfiguracionEmpresaDto, 'id' | 'fechaActualizacion' | 'mercadoPagoConfigurado'> {
   emailSmtpPassword?: string
+  mercadoPagoAccessToken?: string
 }
 
 export const updateConfiguracion = async (data: UpdateConfiguracionRequest) => {

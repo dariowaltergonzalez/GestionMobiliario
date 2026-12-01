@@ -1,0 +1,48 @@
+### ============================================
+### PORTAL DE AUTOSERVICIO - GestionInmobiliaria
+### ============================================
+### Sin login — el token de la URL ES la credencial (ver TokenPortal en Inquilino/Propietario).
+
+@baseUrl = http://localhost:5005
+@tokenInquilino = TOKEN_DEL_INQUILINO_AQUI
+@pagoId = 1
+
+### 1. Datos del inquilino (contrato vigente, cuotas, gastos)
+GET {{baseUrl}}/api/portal/inquilino/{{tokenInquilino}}
+Accept: application/json
+
+###
+
+### 2. Crear preferencia de pago (Mercado Pago) para una cuota pendiente — solo si la inmobiliaria
+### ya configuró su Access Token (ver Configuracion.http). Devuelve el link de checkout al que hay
+### que redirigir al inquilino.
+POST {{baseUrl}}/api/portal/inquilino/{{tokenInquilino}}/pagos/{{pagoId}}/preferencia-pago
+Content-Type: application/json
+
+{
+  "retornoUrlBase": "http://localhost:5173/portal/inquilino/{{tokenInquilino}}"
+}
+
+###
+
+### 3. Datos del propietario (liquidaciones)
+@tokenPropietario = TOKEN_DEL_PROPIETARIO_AQUI
+
+GET {{baseUrl}}/api/portal/propietario/{{tokenPropietario}}
+Accept: application/json
+
+###
+
+### 4. Simular el webhook de Mercado Pago (lo llama MP solo, esto es para probar en local).
+### tenantId va en la URL que configuramos como notification_url al crear la preferencia.
+### En un aviso real, MP manda esto mismo cuando el estado de un pago cambia.
+POST {{baseUrl}}/api/webhooks/mercadopago?tenantId=1&data.id=123456789
+Content-Type: application/json
+
+{
+  "action": "payment.updated",
+  "type": "payment",
+  "data": { "id": "123456789" }
+}
+
+###
