@@ -52,7 +52,7 @@ export default function AyudaPage() {
             {temasFiltrados.map(tema => (
               <div key={tema.titulo} className="bg-white border border-gray-100 rounded-xl px-5 py-4 shadow-sm">
                 <h3 className="font-semibold text-gray-800 text-sm mb-1.5">{tema.titulo}</h3>
-                <p className="text-sm text-gray-600 leading-relaxed">{tema.texto}</p>
+                <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">{tema.texto}</p>
               </div>
             ))}
           </div>

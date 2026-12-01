@@ -263,10 +263,13 @@ número de WhatsApp, sin tener que pedírselo a la inmobiliaria a mano cada vez 
 - **`Frontend:BaseUrl`** (appsettings, nueva): para armar el link completo del Portal en la respuesta
   — a diferencia de cuando el link se genera desde una request del propio frontend (ahí se puede usar
   `Request.Host`), acá el mensaje lo dispara Twilio, así que no hay de dónde deducir el dominio.
-- **Probado en local (2026-11-30)**, simulando los avisos de Twilio a mano (igual que con el webhook
-  de Mercado Pago): clave correcta, clave incorrecta, mensaje ambiguo, búsqueda de propiedad desde un
-  número conocido (no se intercepta), límite de intentos alcanzado, y número desconocido sin cambios
-  de comportamiento. Falta probar con un mensaje real de WhatsApp (celular real → sandbox de Twilio).
+- **Probado de punta a punta (2026-11-30)**: primero en local, simulando los avisos de Twilio a mano
+  (igual que con el webhook de Mercado Pago) — clave correcta, clave incorrecta, mensaje ambiguo,
+  búsqueda de propiedad desde un número conocido (no se intercepta), límite de intentos alcanzado, y
+  número desconocido sin cambios de comportamiento. Después, **con un mensaje real desde un celular al
+  sandbox de Twilio en producción** (Render + Vercel ya desplegados): mandó la clave real de un
+  Inquilino, Twilio devolvió el link completo con el dominio de Vercel, y el Portal abrió
+  correctamente mostrando sus datos reales. Sin nada pendiente de probar.
 
 ---
 

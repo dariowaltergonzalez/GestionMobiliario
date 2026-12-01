@@ -66,7 +66,7 @@ export const temasAyuda: TemaAyuda[] = [
   },
   {
     titulo: 'Bot de WhatsApp',
-    texto: 'Cualquier persona interesada (no hace falta que esté registrada) puede escribirle al WhatsApp de la inmobiliaria preguntando, por ejemplo, "¿hay casas en alquiler con cochera?", y el sistema responde al instante con las propiedades disponibles que coinciden — las 24 horas, sin que nadie tenga que atender. Además, un inquilino o propietario ya registrado puede pedir por ese mismo WhatsApp el link de su Portal de autoservicio (por ejemplo, si lo perdió): el sistema lo reconoce por su número de teléfono y le pide la clave de 6 dígitos que se le entregó al generarle el link por primera vez (botón "Copiar link del portal" en Inquilinos/Propietarios), y si coincide le manda el link al instante.',
+    texto: 'Cualquier persona interesada (no hace falta que esté registrada) puede escribirle al WhatsApp de la inmobiliaria preguntando, por ejemplo, "¿hay casas en alquiler con cochera?", y el sistema responde al instante con las propiedades disponibles que coinciden — las 24 horas, sin que nadie tenga que atender.\n\nAdemás, un inquilino o propietario ya registrado puede pedir por ese mismo WhatsApp el link de su Portal de autoservicio en cualquier momento (por ejemplo, si lo perdió), sin tener que llamar a la inmobiliaria. Para que funcione: cuando generás el link por primera vez (botón "Copiar link del portal" en Inquilinos/Propietarios), el sistema también te muestra una clave de 6 dígitos — pasásela a esa persona junto con el link. De ahí en más, cuando le escriba esa clave al WhatsApp de la inmobiliaria, el sistema la reconoce por su número de teléfono y, si la clave coincide, le manda el link al instante.',
   },
   {
     titulo: 'Portal de autoservicio',
