@@ -50,7 +50,7 @@ export const temasAyuda: TemaAyuda[] = [
   },
   {
     titulo: 'Leads y Agenda',
-    texto: 'Seguimiento de personas interesadas en alquilar o comprar, con historial de contacto y conversión a inquilino cuando cierran. La agenda organiza visitas y tareas pendientes.',
+    texto: 'Seguimiento de personas interesadas en alquilar o comprar, con historial de contacto y conversión a inquilino cuando cierran. La agenda organiza visitas y tareas pendientes.\n\nCuando llega un Lead sin un agente ya asignado (por ejemplo, desde una solicitud de tasación o de visita a una propiedad sin agente fijo), el sistema puede asignarle uno solo, sin que nadie tenga que elegir a mano. Se configura en Configuración → Reparto automático de Leads, con tres opciones: Manual (como hoy, elegís vos en cada Lead), Rotación simple (le va tocando por turno a cada agente activo) o Por carga de trabajo (se lo asigna al agente que menos Leads activos tenga en ese momento). Si la propiedad ya tiene un agente fijo, o cargás el Lead vos mismo eligiendo uno, esto no se aplica.',
   },
   {
     titulo: 'Agentes',
