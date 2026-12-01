@@ -66,11 +66,15 @@ export const temasAyuda: TemaAyuda[] = [
   },
   {
     titulo: 'Bot de WhatsApp',
-    texto: 'Cualquier persona interesada (no hace falta que esté registrada) puede escribirle al WhatsApp de la inmobiliaria preguntando, por ejemplo, "¿hay casas en alquiler con cochera?", y el sistema responde al instante con las propiedades disponibles que coinciden — las 24 horas, sin que nadie tenga que atender.',
+    texto: 'Cualquier persona interesada (no hace falta que esté registrada) puede escribirle al WhatsApp de la inmobiliaria preguntando, por ejemplo, "¿hay casas en alquiler con cochera?", y el sistema responde al instante con las propiedades disponibles que coinciden — las 24 horas, sin que nadie tenga que atender. Además, un inquilino o propietario ya registrado puede pedir por ese mismo WhatsApp el link de su Portal de autoservicio (por ejemplo, si lo perdió): el sistema lo reconoce por su número de teléfono y le pide la clave de 6 dígitos que se le entregó al generarle el link por primera vez (botón "Copiar link del portal" en Inquilinos/Propietarios), y si coincide le manda el link al instante.',
   },
   {
     titulo: 'Portal de autoservicio',
     texto: 'Propietarios e inquilinos pueden consultar su estado de cuenta (pagos, deuda, próximos vencimientos) por su cuenta, sin necesidad de llamar a la inmobiliaria.',
+  },
+  {
+    titulo: 'Cobro online del alquiler (Mercado Pago)',
+    texto: 'El inquilino puede pagar su cuota con tarjeta directamente desde el Portal de autoservicio, sin transferencias ni efectivo. Para activarlo, la inmobiliaria solo tiene que copiar su propio Access Token desde su cuenta de Mercado Pago (Tu negocio → Configuración → Credenciales) y pegarlo en Configuración → Cobro online. Una vez cargado, el botón "Pagar ahora" aparece solo en el Portal del inquilino. El dinero entra directo a la cuenta de Mercado Pago de la inmobiliaria — nunca pasa por el sistema. Cuando el inquilino paga, el sistema se entera solo y registra el cobro automáticamente, emitiendo el recibo igual que si lo hubiera cargado un empleado a mano.',
   },
   {
     titulo: 'Roles y permisos',

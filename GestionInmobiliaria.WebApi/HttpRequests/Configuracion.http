@@ -41,3 +41,17 @@ Authorization: Bearer {{token}}
 }
 
 ###
+
+### 3. Configurar cobro online con Mercado Pago (solo Admin) — vacío = no tocar el token guardado.
+### El PUT reemplaza todo el objeto: en la práctica el frontend manda siempre el formulario completo,
+### este ejemplo recorta los demás campos solo para que se vea claro cuál es el nuevo.
+PUT {{baseUrl}}/api/configuracion
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "nombreComercial": "Inmobiliaria del Sur",
+  "mercadoPagoAccessToken": "APP_USR-0000000000000000-000000-00000000000000000000000000000000-000000000"
+}
+
+###

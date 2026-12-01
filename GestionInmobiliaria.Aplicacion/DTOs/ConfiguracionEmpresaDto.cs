@@ -33,6 +33,9 @@ public class ConfiguracionEmpresaDto
 
     // Reparto automático de Leads
     public int EstrategiaAsignacionLeads { get; set; } = 1;
+
+    // Cobro online con Mercado Pago — el Access Token nunca se expone, solo si ya está cargado
+    public bool MercadoPagoConfigurado { get; set; }
 }
 
 public class ConfiguracionPublicaDto
@@ -80,4 +83,7 @@ public class UpdateConfiguracionEmpresaRequest
     public string? EmailNombreRemitente { get; set; }
 
     public int EstrategiaAsignacionLeads { get; set; } = 1;
+
+    // Vacío/null = no tocar el token ya guardado (mismo criterio que EmailSmtpPassword)
+    public string? MercadoPagoAccessToken { get; set; }
 }

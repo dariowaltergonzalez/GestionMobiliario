@@ -522,8 +522,15 @@ public class PagoRepository : IPagoRepository
             {
                 pago.FechaActualizacion = DateTime.UtcNow;
 
+                // IgnoreQueryFilters() + TenantId explícito de `pago` — este método también lo llama
+                // WebhooksController (confirmación de pago de Mercado Pago), que corre sin JWT ni
+                // X-Tenant, así que el filtro automático por tenant (que depende de ITenantService)
+                // rompe con "Nullable object must have a value". Mismo patrón que Portal/background
+                // services. No cambia el resultado para el caller autenticado: pago.TenantId ya es el
+                // tenant correcto.
                 var anteriores = await _context.PagoDetalles
-                    .Where(d => d.PagoId == pago.Id)
+                    .IgnoreQueryFilters()
+                    .Where(d => d.PagoId == pago.Id && d.TenantId == pago.TenantId)
                     .ToListAsync();
                 foreach (var d in anteriores)
                 {

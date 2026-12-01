@@ -24,6 +24,11 @@ public class Inquilino : IAuditable, INotificable
     // docs/logica-negocio.md sección PORTAL DE AUTOSERVICIO. Null hasta que se genera la primera vez.
     public string? TokenPortal { get; set; }
 
+    // PIN de 6 dígitos para pedir el link del Portal por WhatsApp (ver WhatsAppWebhookController) —
+    // se genera junto con TokenPortal, el empleado se lo pasa al inquilino la primera vez.
+    public string? ClavePortal { get; set; }
+    public int IntentosFallidosClavePortal { get; set; }
+
     public bool Activo { get; set; } = true;
     public DateTime FechaCreacion { get; set; }
     public DateTime FechaActualizacion { get; set; }

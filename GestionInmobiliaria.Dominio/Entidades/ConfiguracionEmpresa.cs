@@ -46,4 +46,10 @@ public class ConfiguracionEmpresa
     // (el cursor de la rotación), no se expone para editar desde la UI.
     public EstrategiaAsignacionLeads EstrategiaAsignacionLeads { get; set; } = EstrategiaAsignacionLeads.Manual;
     public int? UltimoAgenteAsignadoLeadId { get; set; }
+
+    // Cobro online de alquiler vía Mercado Pago (Checkout Pro) desde el Portal de Autoservicio del
+    // Inquilino — ver docs/logica-negocio.md, sección PORTAL DE AUTOSERVICIO. Access Token propio de
+    // CADA inmobiliaria (se pega a mano desde su panel de Mercado Pago, modo "simple": la plata entra
+    // directo a SU cuenta, nosotros no la tocamos). Si está vacío, el botón "Pagar ahora" no se muestra.
+    public string? MercadoPagoAccessToken { get; set; }
 }

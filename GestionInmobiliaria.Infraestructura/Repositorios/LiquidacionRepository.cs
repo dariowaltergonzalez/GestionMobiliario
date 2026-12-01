@@ -47,8 +47,11 @@ public class LiquidacionRepository : ILiquidacionRepository
     public async Task<Liquidacion?> GetByIdAsync(int id) =>
         await QueryConIncludes().FirstOrDefaultAsync(l => l.Id == id);
 
+    // IgnoreQueryFilters() — también lo llama PagoCobroService.PosCobroAsync desde WebhooksController
+    // (confirmación de Mercado Pago), que corre sin tenant resuelto. Tenant-safe igual: PagoId ya es
+    // único por Pago (no se repite entre tenants), así que no hace falta filtrar por TenantId acá.
     public async Task<Liquidacion?> GetByPagoIdAsync(int pagoId) =>
-        await _context.Liquidaciones.FirstOrDefaultAsync(l => l.PagoId == pagoId);
+        await _context.Liquidaciones.IgnoreQueryFilters().FirstOrDefaultAsync(l => l.PagoId == pagoId);
 
     public async Task<Liquidacion> CreateAsync(Liquidacion liquidacion)
     {

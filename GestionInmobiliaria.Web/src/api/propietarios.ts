@@ -117,6 +117,6 @@ export const deletePropietario = async (id: number) => {
 }
 
 export const generarTokenPortalPropietario = async (id: number) => {
-  const res = await client.post<ApiResponse<{ token: string }>>(`/api/propietarios/${id}/token-portal`)
+  const res = await client.post<ApiResponse<{ token: string; clave: string }>>(`/api/propietarios/${id}/token-portal`)
   return res.data
 }

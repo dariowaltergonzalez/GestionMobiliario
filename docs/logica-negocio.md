@@ -231,10 +231,42 @@ verdad en la base y contesta con direcciones y precios reales.
   con dirección) y sin resultado (contesta que no hay, correctamente verificado contra la base) — ambos
   casos funcionando. Nota: un 503 "high demand" de Gemini es transitorio (tier gratis), no un bug —
   ya visto también con el lector de comprobantes.
-- **Pendiente (a futuro, no arrancado)**: una segunda etapa para que inquilinos/propietarios YA
-  registrados consulten su cuenta (deuda pendiente, próximo vencimiento) — a diferencia de la búsqueda
-  de propiedades, ahí sí hay que identificar quién escribe (por `TelefonoWhatsApp`) y hay plata de por
-  medio, por eso se decidió dejarlo para después de validar este bot más simple.
+### WhatsApp — pedir el link del Portal (2026-11-30)
+
+Segunda etapa del bot (la "búsqueda de propiedades" de arriba es la primera): un Inquilino o
+Propietario YA registrado puede pedir el link de su Portal de autoservicio escribiéndole al mismo
+número de WhatsApp, sin tener que pedírselo a la inmobiliaria a mano cada vez que lo pierde.
+
+- **Identificación por teléfono**: se compara el número que manda Twilio (`From`) contra
+  `TelefonoWhatsApp` de los Inquilinos/Propietarios del tenant del bot — comparando solo los últimos
+  8 dígitos (tolera diferencias de código de país/0 inicial entre cómo se cargó a mano y cómo lo
+  manda Twilio). Si no coincide con nadie, el mensaje sigue el flujo normal de búsqueda de
+  propiedades de arriba, sin ningún cambio.
+- **Clave de 6 dígitos (`ClavePortal`)**: identificar solo por el número de teléfono es más débil que
+  cuando un empleado comparte el link a mano (ahí hay una persona confirmando con sus propios ojos
+  quién es quien lo recibe) — para compensar eso, además del teléfono hace falta esta clave. Se
+  genera junto con `TokenPortal` (mismo botón "Copiar link del portal" en Inquilinos/Propietarios),
+  se le muestra al empleado en un modal para que se la pase la primera vez.
+- **Flujo**: si el número coincide y el mensaje (solo los dígitos que contiene) es igual a la
+  `ClavePortal` real → responde con el link de su Portal (Inquilino o Propietario, cada uno el suyo).
+  Si no coincide pero **parece** un intento de clave (6 dígitos), cuenta como intento fallido
+  (`IntentosFallidosClavePortal`); si no parece ni una clave ni una búsqueda de propiedades, invita a
+  mandar la clave. Si el mensaje SÍ es una búsqueda de propiedades (lo decide la misma IA de
+  siempre, `EsBusquedaPropiedades`), sigue ese flujo igual que para cualquiera — un número conocido
+  también puede estar preguntando por otra propiedad, no todo lo que escribe es sobre su cuenta.
+- **Límite de intentos configurable**: `WhatsApp:MaxIntentosClavePortal` (appsettings, default 3) —
+  cambiarlo no requiere tocar código. Al superarlo, dice "pedile el link directo a tu inmobiliaria"
+  sin aclarar que se bloqueó, para no dar pistas. **Decisión de diseño**: el bloqueo es solo contra
+  adivinar — si en cualquier momento manda la clave CORRECTA, igual la deja pasar y resetea el
+  contador (no hace falta que un Admin lo desbloquee a mano). Si en el futuro se quiere un bloqueo
+  más duro, ahí sí haría falta una acción manual para resetear `IntentosFallidosClavePortal`.
+- **`Frontend:BaseUrl`** (appsettings, nueva): para armar el link completo del Portal en la respuesta
+  — a diferencia de cuando el link se genera desde una request del propio frontend (ahí se puede usar
+  `Request.Host`), acá el mensaje lo dispara Twilio, así que no hay de dónde deducir el dominio.
+- **Probado en local (2026-11-30)**, simulando los avisos de Twilio a mano (igual que con el webhook
+  de Mercado Pago): clave correcta, clave incorrecta, mensaje ambiguo, búsqueda de propiedad desde un
+  número conocido (no se intercepta), límite de intentos alcanzado, y número desconocido sin cambios
+  de comportamiento. Falta probar con un mensaje real de WhatsApp (celular real → sandbox de Twilio).
 
 ---
 
@@ -826,8 +858,11 @@ sistema que no pasa por JWT.
 Se investigó cómo lo resuelve la competencia (Barreeo, mialquiler.ar): **ninguno usa
 usuario/contraseña**. Cita textual de Barreeo: *"Compartí el link con el inquilino... No necesita
 instalar nada ni registrarse."* Se decidió ir por el mismo camino — un link con un token largo y
-aleatorio, sin sesión ni registro. Es información de solo lectura (nada de pagos ni acciones desde
-ahí), así que el nivel de seguridad de "link con secreto imposible de adivinar" alcanza.
+aleatorio, sin sesión ni registro. Originalmente era información de solo lectura; desde que se agregó
+el cobro online (ver "Pago online con Mercado Pago" más abajo) el token también autoriza a iniciar un
+pago — el nivel de seguridad de "link con secreto imposible de adivinar" sigue alcanzando porque el
+dinero nunca se mueve a partir de nada que mande el navegador: todo pago se reconfirma contra la API
+de Mercado Pago antes de tocar la base (ver más abajo).
 
 ### Diseño del token
 
@@ -885,6 +920,92 @@ ahí), así que el nivel de seguridad de "link con secreto imposible de adivinar
   completo (monto, medio, entidad, N° operación, `comprobanteUrl`) junto con el gasto real ya cargado
   en esa liquidación — se borró el abono de prueba después de verificar.
 
+### Pago online con Mercado Pago (agregado 2026-11-26, probado de punta a punta 2026-11-26/30)
+
+Botón "Pagar ahora" en la próxima cuota del Portal del Inquilino, pensado para no tener que esperar
+a un cliente real pagando para poder ofrecer cobro online (ver [[feedback_todo_gratis]] en memoria):
+cada inmobiliaria pega su **propio** Access Token de Mercado Pago en Configuración
+(`ConfiguracionEmpresa.MercadoPagoAccessToken`) — sin OAuth ni cuenta "marketplace" nuestra, la plata
+entra directo a SU cuenta. Si el token no está configurado, el botón simplemente no aparece
+(`PortalInquilinoDto.PagoOnlineDisponible`).
+
+- **Crear el pago**: `POST /api/portal/inquilino/{token}/pagos/{pagoId}/preferencia-pago` (mismo
+  patrón sin `[Authorize]` que el resto del Portal) valida que la cuota sea de ESE inquilino y de un
+  contrato Vigente, recalcula el punitorio server-side (igual que `PagosController.UpdatePago`, nunca
+  se confía en un monto mandado por el cliente), y crea una preferencia de Checkout Pro
+  (`IMercadoPagoService.CrearPreferenciaAsync`) con `external_reference = pagoId` y
+  `notification_url` apuntando a nuestro propio webhook **con el `tenantId` como query param** — es la
+  única forma de saber qué tenant generó el pago cuando llega el aviso, porque Mercado Pago no manda
+  ningún dato nuestro de vuelta salvo lo que nosotros mismos le pusimos en esa URL. Los `back_urls`
+  (success/pending/failure) también llevan el `pagoId`, para que el Portal sepa exactamente qué cuota
+  mostrar al confirmar al volver (ver "Confirmación al volver" más abajo).
+- **`auto_return` condicional**: Mercado Pago **rechaza la preferencia entera** si `back_url.success`
+  es una URL `localhost` (`error: "auto_return invalid. back_url.success must be defined"`, probado en
+  vivo). `MercadoPagoService.CrearPreferenciaAsync` solo manda `auto_return: "approved"` cuando la URL
+  de retorno NO es local — en producción (dominio https real) el comprador vuelve solo después de
+  pagar; en local, nunca se mostró ningún link de "volver" en la pantalla de Mercado Pago (no es algo
+  que controlemos, es la página de ellos) y hay que cerrar la pestaña a mano — aceptado como limitación
+  de las pruebas en local, no reproducible en producción.
+- **Confirmar el pago (`WebhooksController`, `POST /api/webhooks/mercadopago`)**: sin `[Authorize]` —
+  Mercado Pago no manda un JWT nuestro. **Nunca se confía en el cuerpo/query del aviso en sí** (podría
+  venir falsificado): se vuelve a pedir el pago real a `GET /v1/payments/{id}` de la API de Mercado
+  Pago, usando el Access Token del tenant que indica el `tenantId` de la URL, y solo si ese pago real
+  figura `approved` se marca la cuota como Pagada. Idempotente — si Mercado Pago reenvía el mismo
+  aviso, una cuota ya Pagada no se vuelve a tocar (verificado en vivo, reenviando el mismo aviso dos
+  veces: no duplica el `PagoDetalle` ni la `Liquidacion`). Siempre devuelve 200, incluso si no hay nada
+  para procesar, para que Mercado Pago no reintente infinitamente.
+- **`IPagoCobroService` (`PosCobroAsync`)**: todo lo que pasa después de marcar una cuota Pagada
+  (generar la `Liquidacion` al propietario si corresponde, mandar el recibo por email/WhatsApp) estaba
+  escrito a mano adentro de `PagosController.UpdatePago`. Se extrajo a este servicio compartido para
+  que el webhook dispare exactamente el mismo circuito que un cobro registrado a mano por un empleado
+  — duplicarlo en los dos lugares era el mismo tipo de bug que ya mordió antes al proyecto con las
+  comisiones (ver "tres caminos a Vigente" en la sección CONTRATO).
+- **Bug real encontrado y arreglado probando en vivo**: `PagoRepository.UpdateWithDetallesAsync`,
+  `LiquidacionRepository.GetByPagoIdAsync` y la copia de `BuildConfigFromContext` dentro de
+  `PagoCobroService` asumían que siempre hay un tenant resuelto por JWT/header — rompían con
+  `System.InvalidOperationException: Nullable object must have a value` al llamarse desde el webhook
+  (sin sesión, igual que el Portal). Arreglados con el mismo patrón ya establecido en el proyecto
+  (`IgnoreQueryFilters()` + filtro explícito, usando el `TenantId`/`Id` que ya se tiene a mano en vez
+  del tenant "activo"). **Si en el futuro se llama a `PagoCobroService` desde otro lugar sin tenant
+  resuelto, revisar primero esto.**
+- **Simplificación consciente**: no se valida la firma (`x-signature`) del webhook — pedir eso
+  implicaría una credencial más (el "Webhook secret" de la app de Mercado Pago) que complicaría la
+  configuración "pegá tu token y listo". Se considera un riesgo aceptable para esta etapa porque el
+  paso de reconfirmar contra la API real ya exige que el pago exista, pertenezca a la cuenta de ESE
+  tenant, y tenga el `external_reference` exacto del `pagoId` — no alcanza con adivinar un ID. Si en
+  algún momento esto preocupa, agregar la validación de firma es el siguiente paso natural.
+- **Confirmación al volver (UX)**: el cartel que ve el inquilino al volver de Mercado Pago busca, por
+  el `pagoId` que viaja en la URL, el estado REAL de esa cuota puntual — si el webhook ya la marcó
+  Pagada, muestra "¡Listo! Tu pago de {mes} por {monto} quedó confirmado"; si todavía no (el aviso
+  puede demorar), muestra un mensaje de "está en camino" en vez de afirmar algo que no se confirmó.
+- **Probado de punta a punta con una cuenta de prueba real de Mercado Pago (2026-11-26/30)**: creación
+  de preferencia → pago aprobado con tarjeta de prueba → webhook (simulado a mano, porque local no es
+  alcanzable desde internet) → cuota marcada Pagada → `PagoDetalle` (medio `MercadoPago`) y
+  `Liquidacion` generados solos → reenvío del mismo aviso no duplica nada. **Gotcha de las cuentas de
+  prueba de Mercado Pago**: no alcanza con estar sin sesión ni usar la cuenta real — tira "Una de las
+  partes con la que intentás hacer el pago es de prueba" si el comprador no está logueado con una
+  cuenta de prueba de verdad (Tus integraciones → Cuentas de prueba → Buyer Test User), y ese login
+  tiene que hacerse directo en **mercadopago.com.ar** (mercadolibre.com.ar es un dominio aparte, no
+  comparte sesión).
+
+### Bitácora de movimientos del Portal del Inquilino (rediseño, 2026-11-30)
+
+El "Histórico de pagos" original listaba las 25 cuotas del contrato completo una por una (la mayoría
+todavía ni vencidas) — a pedido del usuario, probando el Portal en vivo, se reemplazó por:
+
+- Dos cifras arriba: **Total pagado** (suma de cuotas ya Pagadas) y **Total pendiente** (cuotas no
+  pagadas + punitorio + gastos a cargo sin resolver) — el resto del plan de pagos ya no se lista cuota
+  por cuota, queda representado en este número.
+- Una **bitácora única** (reemplaza "Histórico de pagos" + "Gastos a tu cargo"): mezcla cuotas YA
+  pagadas y Gastos (resueltos o no), ordenados del más reciente al más viejo — solo movimientos que
+  ya pasaron, no el calendario completo de cuotas futuras.
+- La tarjeta "Próxima cuota" (con el botón "Pagar ahora") se mantiene igual, es la única cuota
+  individual que sigue mostrándose destacada.
+- De paso se corrigió un bug real preexistente: las fechas de período se mostraban corridas un mes
+  hacia atrás en Argentina (ej. "Septiembre" en vez de "Octubre") por forzar UTC sobre una
+  fecha-calendario y formatearla después en huso horario local — se agregó `timeZone: 'UTC'` a los
+  formatters de fecha del Portal.
+
 ### Todavía no resuelto (para más adelante, no bloquea el uso básico)
 
 - No hay ningún flujo para **mandar el link automáticamente** (ej. por email al activar el contrato)
@@ -893,6 +1014,9 @@ ahí), así que el nivel de seguridad de "link con secreto imposible de adivinar
   - Portal del Inquilino: solo muestra su contrato **Vigente** — un inquilino con varios contratos
   históricos en distintas propiedades no ve los viejos (no parece un problema real hoy, se anota por
   si en algún momento hace falta).
+- Pago online con Mercado Pago: sin validación de firma del webhook (ver arriba). Probado de punta a
+  punta en local con una cuenta de prueba real — falta probar en producción con el dominio real
+  (relevante sobre todo para confirmar que `auto_return` funciona como se espera ahí).
 
 ---
 
@@ -1197,3 +1321,29 @@ con el usuario:
   real con clientes (no bloqueante, anotado ahí): cuenta verificada, plantilla propia por evento.
 - [ ] Integración de facturación electrónica (ARCA/ex-AFIP). Para más adelante, alcance grande y
   específico de Argentina.
+
+### Ideas sacadas de investigar la competencia (2026-11-25), para poder empezar a vender
+
+El usuario pidió buscar en la web qué le falta a la app frente a la competencia argentina, para
+decidir qué conviene sumar antes de salir a vender. Lista priorizada acordada en esa charla:
+
+- [x] **Reparto automático de Leads entre agentes** (Rotación simple / Por carga de trabajo) —
+  implementado y probado en producción real 2026-11-25. Ver sección LEADS → "Reparto automático de
+  agente". "Por zona" (la tercera opción evaluada) se pospuso: requiere datos que todavía no existen
+  (zona de cada agente, zona del lead).
+- [x] **Cobro online de alquiler con Mercado Pago** — implementado y probado de punta a punta
+  2026-11-26/30. Ver sección PORTAL DE AUTOSERVICIO → "Pago online con Mercado Pago".
+- [ ] **Integración con MercadoLibre para publicar propiedades**. Investigado: tiene portal de
+  desarrollador público y OAuth2 estándar (categoría raíz `MLA1459`), a diferencia de ZonaProp. **Pospuesto
+  por un problema real que señaló el usuario**: las propiedades cargadas en el sistema son todas
+  ficticias (datos e imágenes de prueba) — publicarlas tal cual en MercadoLibre sería un problema real
+  de Términos de Servicio. Retomar recién cuando haya propiedades reales.
+- [ ] **Firma electrónica de contratos**. Pospuesto, sin investigar en profundidad todavía.
+- [ ] **Seguro de caución** (alternativa/complemento al garante tradicional). Pospuesto, sin investigar
+  en profundidad todavía.
+- [ ] **Integración con ZonaProp/Argenprop**. Investigado y descartado por ahora frente a MercadoLibre:
+  no tiene portal de desarrollador público, el acceso es vía partnership comercial con Navent (o
+  intermediarios como Mapaprop).
+
+Los últimos cuatro puntos quedaron explícitamente atados a "cuando haya una venta real" (criterio del
+propio usuario) — no arrancar ninguno sin confirmación explícita.

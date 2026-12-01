@@ -162,10 +162,14 @@ public class InquilinosController : ControllerBase
         if (inquilino is null) return NotFound(ApiResponse<object>.Fail("Inquilino no encontrado."));
 
         inquilino.TokenPortal = TokenPortal.Generar(inquilino.TenantId);
+        inquilino.ClavePortal = ClavePortal.Generar();
+        inquilino.IntentosFallidosClavePortal = 0;
         inquilino.FechaActualizacion = DateTime.UtcNow;
         await _context.SaveChangesAsync();
 
-        return Ok(ApiResponse<object>.Ok(new { token = inquilino.TokenPortal }, "Link del portal generado."));
+        return Ok(ApiResponse<object>.Ok(
+            new { token = inquilino.TokenPortal, clave = inquilino.ClavePortal },
+            "Link del portal generado."));
     }
 
     private static InquilinoDto MapToDto(Inquilino i) => new()
