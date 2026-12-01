@@ -141,10 +141,14 @@ public class PropietariosController : ControllerBase
         if (propietario is null) return NotFound(ApiResponse<object>.Fail("Propietario no encontrado."));
 
         propietario.TokenPortal = TokenPortal.Generar(propietario.TenantId);
+        propietario.ClavePortal = ClavePortal.Generar();
+        propietario.IntentosFallidosClavePortal = 0;
         propietario.FechaActualizacion = DateTime.UtcNow;
         await _context.SaveChangesAsync();
 
-        return Ok(ApiResponse<object>.Ok(new { token = propietario.TokenPortal }, "Link del portal generado."));
+        return Ok(ApiResponse<object>.Ok(
+            new { token = propietario.TokenPortal, clave = propietario.ClavePortal },
+            "Link del portal generado."));
     }
 
     private static PropietarioDto MapToDto(Propietario p) => new()

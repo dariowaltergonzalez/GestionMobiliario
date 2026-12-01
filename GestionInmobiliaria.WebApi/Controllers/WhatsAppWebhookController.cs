@@ -1,8 +1,10 @@
 using GestionInmobiliaria.Aplicacion.Services;
 using GestionInmobiliaria.Dominio.Entidades;
 using GestionInmobiliaria.Dominio.Interfaces;
+using GestionInmobiliaria.Infraestructura.Persistencia;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Twilio.AspNet.Common;
@@ -13,9 +15,13 @@ namespace GestionInmobiliaria.WebApi.Controllers;
 
 /// <summary>
 /// Recibe los mensajes entrantes de WhatsApp (configurado en Twilio como el webhook de "cuando
-/// llega un mensaje") y responde con propiedades disponibles según lo que pregunte el usuario — no
-/// requiere que sea un Propietario/Inquilino registrado, es búsqueda pública (mismos datos que el
-/// portal público). Ver docs/logica-negocio.md, NOTIFICACIONES → "WhatsApp — bot de propiedades".
+/// llega un mensaje"). Dos casos:
+/// 1) El número coincide con el TelefonoWhatsApp de un Inquilino/Propietario registrado (con el
+///    Portal ya generado) y manda su clave de 6 dígitos → le contesta con el link de su Portal.
+///    Ver docs/logica-negocio.md, PORTAL DE AUTOSERVICIO → "Pedir el link por WhatsApp".
+/// 2) Cualquier otro caso: búsqueda pública de propiedades (no requiere estar registrado) — mismos
+///    datos que el portal público. Ver docs/logica-negocio.md, NOTIFICACIONES → "WhatsApp — bot de
+///    propiedades".
 ///
 /// Twilio no manda el header X-Tenant que usa el resto del sistema (no hay HttpContext de un usuario
 /// logueado), así que por ahora el tenant a consultar es fijo por configuración
@@ -29,15 +35,17 @@ public class WhatsAppWebhookController : TwilioController
 {
     private readonly IPropiedadesBotService _bot;
     private readonly IPropiedadRepository _propiedades;
+    private readonly ApplicationDbContext _context;
     private readonly IConfiguration _config;
     private readonly ILogger<WhatsAppWebhookController> _logger;
 
     public WhatsAppWebhookController(
-        IPropiedadesBotService bot, IPropiedadRepository propiedades, IConfiguration config,
-        ILogger<WhatsAppWebhookController> logger)
+        IPropiedadesBotService bot, IPropiedadRepository propiedades, ApplicationDbContext context,
+        IConfiguration config, ILogger<WhatsAppWebhookController> logger)
     {
         _bot = bot;
         _propiedades = propiedades;
+        _context = context;
         _config = config;
         _logger = logger;
     }
@@ -46,12 +54,12 @@ public class WhatsAppWebhookController : TwilioController
     public async Task<IActionResult> Webhook([FromForm] SmsRequest request)
     {
         var respuesta = new MessagingResponse();
-        var texto = await ArmarRespuestaAsync(request.Body ?? "");
+        var texto = await ArmarRespuestaAsync(request.Body ?? "", request.From ?? "");
         respuesta.Message(texto);
         return TwiML(respuesta);
     }
 
-    private async Task<string> ArmarRespuestaAsync(string mensaje)
+    private async Task<string> ArmarRespuestaAsync(string mensaje, string from)
     {
         if (string.IsNullOrWhiteSpace(mensaje))
             return MensajeAyuda;
@@ -63,6 +71,21 @@ public class WhatsAppWebhookController : TwilioController
             return MensajeAyuda;
         }
 
+        var telefono = SoloDigitos(from);
+        var persona = telefono.Length >= 8 ? await BuscarPorTelefonoAsync(tenantId, telefono) : null;
+
+        // Si el número es conocido y el mensaje ES la clave, resolvemos directo — ni hace falta
+        // gastar en la llamada a la IA para esto.
+        if (persona is not null)
+        {
+            var digitos = SoloDigitos(mensaje);
+            if (!string.IsNullOrEmpty(persona.ClavePortal) && digitos == persona.ClavePortal)
+            {
+                await persona.ResetearIntentosAsync();
+                return $"¡Listo! Este es el link para ver tu cuenta: {persona.LinkPortal}";
+            }
+        }
+
         ConsultaPropiedades consulta;
         try
         {
@@ -72,6 +95,25 @@ public class WhatsAppWebhookController : TwilioController
         {
             _logger.LogError(ex, "WhatsAppWebhookController: error interpretando el mensaje.");
             return MensajeAyuda;
+        }
+
+        // Un número conocido también puede escribir preguntando por otra propiedad — en ese caso no
+        // lo tratamos como un pedido de su cuenta, sigue el flujo normal de búsqueda de más abajo.
+        if (persona is not null && !consulta.EsBusquedaPropiedades)
+        {
+            var digitos = SoloDigitos(mensaje);
+            var maxIntentos = _config.GetValue<int?>("WhatsApp:MaxIntentosClavePortal") ?? 3;
+
+            // Solo cuenta como intento fallido si el mensaje PARECE una clave (6 dígitos) — si no,
+            // es cualquier otra cosa, no hay por qué gastar un intento.
+            if (digitos.Length != 6)
+                return "Hola, si querés el link de tu cuenta, mandame tu clave de 6 dígitos que te dio tu inmobiliaria.";
+
+            if (persona.IntentosFallidos >= maxIntentos)
+                return "Por seguridad, pedile el link directo a tu inmobiliaria.";
+
+            await persona.IncrementarIntentosAsync();
+            return "Esa clave no es correcta. Probá de nuevo o pedile el link a tu inmobiliaria.";
         }
 
         if (!consulta.EsBusquedaPropiedades)
@@ -98,6 +140,57 @@ public class WhatsAppWebhookController : TwilioController
         var items = lista.Select(FormatearPropiedad);
         return $"Encontramos {lista.Count} propiedad(es) disponible(s):\n\n{string.Join("\n\n", items)}";
     }
+
+    private async Task<PersonaPortalBot?> BuscarPorTelefonoAsync(int tenantId, string telefono)
+    {
+        var inquilinos = await _context.Inquilinos.IgnoreQueryFilters()
+            .Where(i => i.TenantId == tenantId && i.Activo && i.TokenPortal != null && i.TelefonoWhatsApp != null)
+            .ToListAsync();
+        var inquilino = inquilinos.FirstOrDefault(i => CoincideTelefono(i.TelefonoWhatsApp!, telefono));
+        if (inquilino is not null)
+        {
+            return new PersonaPortalBot(
+                inquilino.ClavePortal,
+                inquilino.IntentosFallidosClavePortal,
+                $"{FrontendBaseUrl()}/portal/inquilino/{inquilino.TokenPortal}",
+                async () => { inquilino.IntentosFallidosClavePortal = 0; inquilino.FechaActualizacion = DateTime.UtcNow; await _context.SaveChangesAsync(); },
+                async () => { inquilino.IntentosFallidosClavePortal++; inquilino.FechaActualizacion = DateTime.UtcNow; await _context.SaveChangesAsync(); });
+        }
+
+        var propietarios = await _context.Propietarios.IgnoreQueryFilters()
+            .Where(p => p.TenantId == tenantId && p.Activo && p.TokenPortal != null && p.TelefonoWhatsApp != null)
+            .ToListAsync();
+        var propietario = propietarios.FirstOrDefault(p => CoincideTelefono(p.TelefonoWhatsApp!, telefono));
+        if (propietario is not null)
+        {
+            return new PersonaPortalBot(
+                propietario.ClavePortal,
+                propietario.IntentosFallidosClavePortal,
+                $"{FrontendBaseUrl()}/portal/propietario/{propietario.TokenPortal}",
+                async () => { propietario.IntentosFallidosClavePortal = 0; propietario.FechaActualizacion = DateTime.UtcNow; await _context.SaveChangesAsync(); },
+                async () => { propietario.IntentosFallidosClavePortal++; propietario.FechaActualizacion = DateTime.UtcNow; await _context.SaveChangesAsync(); });
+        }
+
+        return null;
+    }
+
+    private string FrontendBaseUrl() => (_config["Frontend:BaseUrl"] ?? "").TrimEnd('/');
+
+    // Compara solo los últimos 8 dígitos — tolera diferencias de código de país o el 0/9 inicial
+    // entre cómo se cargó el teléfono a mano y cómo lo manda Twilio, sin arriesgar falsos positivos
+    // (8 dígitos de coincidencia exacta al final alcanza para no confundir dos números reales).
+    private static bool CoincideTelefono(string guardado, string entrante)
+    {
+        var g = SoloDigitos(guardado);
+        if (g.Length < 8 || entrante.Length < 8) return false;
+        return g[^8..] == entrante[^8..];
+    }
+
+    private static string SoloDigitos(string s) => new(s.Where(char.IsDigit).ToArray());
+
+    private record PersonaPortalBot(
+        string? ClavePortal, int IntentosFallidos, string LinkPortal,
+        Func<Task> ResetearIntentosAsync, Func<Task> IncrementarIntentosAsync);
 
     private static string FormatearPropiedad(Propiedad p)
     {

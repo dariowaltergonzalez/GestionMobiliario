@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight, AlertTriangle, Building2, FileDown, Link2, Check } from 'lucide-react'
+import { Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight, AlertTriangle, Building2, FileDown, Link2, Check, KeyRound } from 'lucide-react'
 import DashboardLayout from '../../../components/layout/DashboardLayout'
 import PropietarioForm from './PropietarioForm'
 import {
@@ -32,6 +32,7 @@ export default function PropietariosPage() {
   const [deletando, setDeletando] = useState(false)
   const [exportando, setExportando] = useState(false)
   const [copiadoId, setCopiadoId] = useState<number | null>(null)
+  const [claveGenerada, setClaveGenerada] = useState<{ nombre: string; clave: string } | null>(null)
 
   const cargar = useCallback(async () => {
     setLoading(true)
@@ -64,6 +65,7 @@ export default function PropietariosPage() {
       const url = `${window.location.origin}/portal/propietario/${res.data.token}`
       await navigator.clipboard.writeText(url)
       setCopiadoId(p.id)
+      setClaveGenerada({ nombre: `${p.nombre} ${p.apellido}`, clave: res.data.clave })
       setTimeout(() => setCopiadoId(null), 2000)
     } catch {
       setError('No se pudo generar el link del portal.')
@@ -274,6 +276,32 @@ export default function PropietariosPage() {
           onGuardado={handleGuardado}
           onCerrar={() => setModalAbierto(false)}
         />
+      )}
+
+      {claveGenerada && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 bg-teal-100 rounded-xl flex items-center justify-center">
+                <KeyRound className="w-5 h-5 text-teal-600" />
+              </div>
+              <h3 className="font-semibold text-gray-800">Link del portal generado</h3>
+            </div>
+            <p className="text-sm text-gray-600 mb-3">
+              El link ya se copió al portapapeles para <strong>{claveGenerada.nombre}</strong>. Pasale también
+              esta clave — la va a necesitar para pedir el link de nuevo por WhatsApp si lo pierde:
+            </p>
+            <p className="text-center text-3xl font-bold tracking-[0.3em] text-teal-700 bg-teal-50 rounded-xl py-3 mb-4">
+              {claveGenerada.clave}
+            </p>
+            <button
+              onClick={() => setClaveGenerada(null)}
+              className="w-full bg-blue-900 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-blue-800 transition-colors"
+            >
+              Listo
+            </button>
+          </div>
+        </div>
       )}
 
       {confirmDelete && (

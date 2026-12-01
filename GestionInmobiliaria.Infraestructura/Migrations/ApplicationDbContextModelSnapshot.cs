@@ -776,6 +776,9 @@ namespace GestionInmobiliaria.Infraestructura.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("MercadoPagoAccessToken")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("NombreComercial")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1495,6 +1498,9 @@ namespace GestionInmobiliaria.Infraestructura.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("ClavePortal")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Cuit")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -1520,6 +1526,9 @@ namespace GestionInmobiliaria.Infraestructura.Migrations
 
                     b.Property<DateTime>("FechaCreacion")
                         .HasColumnType("datetime2");
+
+                    b.Property<int>("IntentosFallidosClavePortal")
+                        .HasColumnType("int");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
@@ -2042,6 +2051,9 @@ namespace GestionInmobiliaria.Infraestructura.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("ClavePortal")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Cuit")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -2063,6 +2075,9 @@ namespace GestionInmobiliaria.Infraestructura.Migrations
 
                     b.Property<DateTime>("FechaCreacion")
                         .HasColumnType("datetime2");
+
+                    b.Property<int>("IntentosFallidosClavePortal")
+                        .HasColumnType("int");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
