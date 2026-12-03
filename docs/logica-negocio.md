@@ -247,6 +247,16 @@ número de WhatsApp, sin tener que pedírselo a la inmobiliaria a mano cada vez 
   quién es quien lo recibe) — para compensar eso, además del teléfono hace falta esta clave. Se
   genera junto con `TokenPortal` (mismo botón "Copiar link del portal" en Inquilinos/Propietarios),
   se le muestra al empleado en un modal para que se la pase la primera vez.
+  - **Bug real encontrado y arreglado (2026-12-02)**: el botón regeneraba la clave CADA VEZ que se
+    tocaba, igual que siempre hizo con `TokenPortal` (ahí es a propósito — "invalida el link viejo
+    por si se filtró"). Pero la clave tiene otro propósito: el inquilino la memoriza y la reusa
+    durante meses por WhatsApp, no es algo para compartir una vez y listo como el link. Si cambiaba
+    sola cada vez que un empleado volvía a copiar el link (para reenviarlo, por ejemplo), el
+    inquilino se quedaba con una clave vieja sin que nadie se diera cuenta. Arreglado: el link
+    sigue regenerándose siempre, pero la clave solo se genera la primera vez (si ya existe, el
+    endpoint `token-portal` la devuelve sin tocarla). **Pendiente**: no hay forma de resetear la
+    clave de una persona puntual si hiciera falta (ej. sospecha de filtración) — quedaría para una
+    acción separada y explícita el día que haga falta.
 - **Flujo**: si el número coincide y el mensaje (solo los dígitos que contiene) es igual a la
   `ClavePortal` real → responde con el link de su Portal (Inquilino o Propietario, cada uno el suyo).
   Si no coincide pero **parece** un intento de clave (6 dígitos), cuenta como intento fallido

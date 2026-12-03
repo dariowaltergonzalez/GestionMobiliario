@@ -133,7 +133,8 @@ public class PropietariosController : ControllerBase
     }
 
     // Genera (o regenera, invalidando el anterior) el token del Portal de autoservicio — ver
-    // docs/logica-negocio.md sección PORTAL DE AUTOSERVICIO.
+    // docs/logica-negocio.md sección PORTAL DE AUTOSERVICIO. La ClavePortal (para pedir el link por
+    // WhatsApp) NO se regenera si ya existe — ver el mismo comentario en InquilinosController.
     [HttpPost("{id}/token-portal")]
     public async Task<IActionResult> GenerarTokenPortal(int id)
     {
@@ -141,8 +142,11 @@ public class PropietariosController : ControllerBase
         if (propietario is null) return NotFound(ApiResponse<object>.Fail("Propietario no encontrado."));
 
         propietario.TokenPortal = TokenPortal.Generar(propietario.TenantId);
-        propietario.ClavePortal = ClavePortal.Generar();
-        propietario.IntentosFallidosClavePortal = 0;
+        if (string.IsNullOrWhiteSpace(propietario.ClavePortal))
+        {
+            propietario.ClavePortal = ClavePortal.Generar();
+            propietario.IntentosFallidosClavePortal = 0;
+        }
         propietario.FechaActualizacion = DateTime.UtcNow;
         await _context.SaveChangesAsync();
 
