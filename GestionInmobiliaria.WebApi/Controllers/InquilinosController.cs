@@ -178,6 +178,24 @@ public class InquilinosController : ControllerBase
             "Link del portal generado."));
     }
 
+    // Acción explícita y separada del botón de arriba — invalida la clave actual (ej. sospecha de
+    // filtración) sin tocar el TokenPortal/link, que sigue siendo el mismo.
+    [HttpPost("{id}/regenerar-clave-portal")]
+    public async Task<IActionResult> RegenerarClavePortal(int id)
+    {
+        var inquilino = await _context.Inquilinos.FirstOrDefaultAsync(i => i.Id == id);
+        if (inquilino is null) return NotFound(ApiResponse<object>.Fail("Inquilino no encontrado."));
+        if (string.IsNullOrWhiteSpace(inquilino.TokenPortal))
+            return BadRequest(ApiResponse<object>.Fail("Primero generá el link del portal."));
+
+        inquilino.ClavePortal = ClavePortal.Generar();
+        inquilino.IntentosFallidosClavePortal = 0;
+        inquilino.FechaActualizacion = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        return Ok(ApiResponse<object>.Ok(new { clave = inquilino.ClavePortal }, "Clave regenerada."));
+    }
+
     private static InquilinoDto MapToDto(Inquilino i) => new()
     {
         Id = i.Id,

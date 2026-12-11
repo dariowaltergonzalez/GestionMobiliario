@@ -155,6 +155,24 @@ public class PropietariosController : ControllerBase
             "Link del portal generado."));
     }
 
+    // Acción explícita y separada del botón de arriba — invalida la clave actual (ej. sospecha de
+    // filtración) sin tocar el TokenPortal/link, que sigue siendo el mismo.
+    [HttpPost("{id}/regenerar-clave-portal")]
+    public async Task<IActionResult> RegenerarClavePortal(int id)
+    {
+        var propietario = await _context.Propietarios.FirstOrDefaultAsync(p => p.Id == id);
+        if (propietario is null) return NotFound(ApiResponse<object>.Fail("Propietario no encontrado."));
+        if (string.IsNullOrWhiteSpace(propietario.TokenPortal))
+            return BadRequest(ApiResponse<object>.Fail("Primero generá el link del portal."));
+
+        propietario.ClavePortal = ClavePortal.Generar();
+        propietario.IntentosFallidosClavePortal = 0;
+        propietario.FechaActualizacion = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        return Ok(ApiResponse<object>.Ok(new { clave = propietario.ClavePortal }, "Clave regenerada."));
+    }
+
     private static PropietarioDto MapToDto(Propietario p) => new()
     {
         Id = p.Id,

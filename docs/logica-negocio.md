@@ -254,9 +254,13 @@ número de WhatsApp, sin tener que pedírselo a la inmobiliaria a mano cada vez 
     sola cada vez que un empleado volvía a copiar el link (para reenviarlo, por ejemplo), el
     inquilino se quedaba con una clave vieja sin que nadie se diera cuenta. Arreglado: el link
     sigue regenerándose siempre, pero la clave solo se genera la primera vez (si ya existe, el
-    endpoint `token-portal` la devuelve sin tocarla). **Pendiente**: no hay forma de resetear la
-    clave de una persona puntual si hiciera falta (ej. sospecha de filtración) — quedaría para una
-    acción separada y explícita el día que haga falta.
+    endpoint `token-portal` la devuelve sin tocarla).
+  - **Resolución del pendiente (2026-12-11)**: `POST /api/{inquilinos|propietarios}/{id}/regenerar-clave-portal`
+    — acción explícita y separada, invalida solo la `ClavePortal` (nunca toca el `TokenPortal`/link,
+    que sigue siendo el mismo). En el dashboard aparece como un link chico ("¿Se filtró? Generar una
+    clave nueva") dentro del mismo modal que ya muestra la clave al copiar el link — con un paso de
+    confirmación inline antes de ejecutarlo, porque invalida la clave actual sin aviso previo al
+    inquilino/propietario.
 - **Flujo**: si el número coincide y el mensaje (solo los dígitos que contiene) es igual a la
   `ClavePortal` real → responde con el link de su Portal (Inquilino o Propietario, cada uno el suyo).
   Si no coincide pero **parece** un intento de clave (6 dígitos), cuenta como intento fallido

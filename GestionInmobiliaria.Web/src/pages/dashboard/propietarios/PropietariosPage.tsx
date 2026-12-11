@@ -4,7 +4,7 @@ import { Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight, AlertTriangle,
 import DashboardLayout from '../../../components/layout/DashboardLayout'
 import PropietarioForm from './PropietarioForm'
 import {
-  getPropietarios, deletePropietario, generarTokenPortalPropietario,
+  getPropietarios, deletePropietario, generarTokenPortalPropietario, regenerarClavePortalPropietario,
   type PropietarioDto, type FiltrosPropietarios,
 } from '../../../api/propietarios'
 import { exportarPropietariosPdf } from '../../../api/reportes'
@@ -32,7 +32,9 @@ export default function PropietariosPage() {
   const [deletando, setDeletando] = useState(false)
   const [exportando, setExportando] = useState(false)
   const [copiadoId, setCopiadoId] = useState<number | null>(null)
-  const [claveGenerada, setClaveGenerada] = useState<{ nombre: string; clave: string } | null>(null)
+  const [claveGenerada, setClaveGenerada] = useState<{ id: number; nombre: string; clave: string } | null>(null)
+  const [confirmarRegenerar, setConfirmarRegenerar] = useState(false)
+  const [regenerando, setRegenerando] = useState(false)
 
   const cargar = useCallback(async () => {
     setLoading(true)
@@ -65,10 +67,25 @@ export default function PropietariosPage() {
       const url = `${window.location.origin}/portal/propietario/${res.data.token}`
       await navigator.clipboard.writeText(url)
       setCopiadoId(p.id)
-      setClaveGenerada({ nombre: `${p.nombre} ${p.apellido}`, clave: res.data.clave })
+      setClaveGenerada({ id: p.id, nombre: `${p.nombre} ${p.apellido}`, clave: res.data.clave })
       setTimeout(() => setCopiadoId(null), 2000)
     } catch {
       setError('No se pudo generar el link del portal.')
+    }
+  }
+
+  const handleRegenerarClave = async () => {
+    if (!claveGenerada) return
+    setRegenerando(true)
+    try {
+      const res = await regenerarClavePortalPropietario(claveGenerada.id)
+      if (!res.success) { setError(res.errors?.[0] ?? res.message ?? 'No se pudo generar la clave.'); return }
+      setClaveGenerada(c => c && { ...c, clave: res.data.clave })
+      setConfirmarRegenerar(false)
+    } catch {
+      setError('No se pudo generar la clave.')
+    } finally {
+      setRegenerando(false)
     }
   }
 
@@ -294,8 +311,39 @@ export default function PropietariosPage() {
             <p className="text-center text-3xl font-bold tracking-[0.3em] text-teal-700 bg-teal-50 rounded-xl py-3 mb-4">
               {claveGenerada.clave}
             </p>
+
+            {confirmarRegenerar ? (
+              <div className="bg-red-50 border border-red-100 rounded-xl p-3 mb-4">
+                <p className="text-xs text-red-700 mb-2">
+                  Esto invalida la clave actual — el propietario va a necesitar la nueva para pedir el link por WhatsApp.
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setConfirmarRegenerar(false)}
+                    className="flex-1 border border-gray-200 text-gray-600 py-1.5 rounded-lg text-xs font-medium hover:bg-gray-50 transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    onClick={handleRegenerarClave}
+                    disabled={regenerando}
+                    className="flex-1 bg-red-600 text-white py-1.5 rounded-lg text-xs font-medium hover:bg-red-700 disabled:opacity-60 transition-colors"
+                  >
+                    {regenerando ? 'Generando...' : 'Confirmar'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                onClick={() => setConfirmarRegenerar(true)}
+                className="w-full text-center text-xs text-gray-400 hover:text-red-600 mb-4 transition-colors"
+              >
+                ¿Se filtró? Generar una clave nueva
+              </button>
+            )}
+
             <button
-              onClick={() => setClaveGenerada(null)}
+              onClick={() => { setClaveGenerada(null); setConfirmarRegenerar(false) }}
               className="w-full bg-blue-900 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-blue-800 transition-colors"
             >
               Listo

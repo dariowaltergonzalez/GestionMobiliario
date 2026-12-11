@@ -120,3 +120,8 @@ export const generarTokenPortalPropietario = async (id: number) => {
   const res = await client.post<ApiResponse<{ token: string; clave: string }>>(`/api/propietarios/${id}/token-portal`)
   return res.data
 }
+
+export const regenerarClavePortalPropietario = async (id: number) => {
+  const res = await client.post<ApiResponse<{ clave: string }>>(`/api/propietarios/${id}/regenerar-clave-portal`)
+  return res.data
+}
