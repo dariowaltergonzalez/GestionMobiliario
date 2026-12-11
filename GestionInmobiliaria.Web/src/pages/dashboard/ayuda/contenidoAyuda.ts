@@ -6,7 +6,7 @@ export interface TemaAyuda {
 export const temasAyuda: TemaAyuda[] = [
   {
     titulo: 'Dashboard',
-    texto: 'Pantalla de inicio con un resumen general: cuántas propiedades hay disponibles, contratos vigentes, cobros pendientes del mes y alertas importantes, todo de un vistazo.',
+    texto: 'Pantalla de inicio con un resumen general: cuántas propiedades hay disponibles, contratos vigentes, cobros pendientes del mes y alertas importantes, todo de un vistazo. Incluye gráficos (estado de las propiedades, ingresos de los últimos 12 meses) y tarjetas con proyecciones: comisión estimada de este mes y del que viene, cuotas por cobrar, y morosidad acumulada.',
   },
   {
     titulo: 'Propiedades',
@@ -46,7 +46,7 @@ export const temasAyuda: TemaAyuda[] = [
   },
   {
     titulo: 'Tasaciones',
-    texto: 'Gestión de las solicitudes de tasación que llegan, con seguimiento hasta que se resuelven.',
+    texto: 'Gestión de las solicitudes de tasación que llegan, con seguimiento hasta que se resuelven. Cada solicitud define explícitamente la operación (alquiler o venta) y la moneda del valor tasado, para no dar nada por sentado. Una vez que una tasación queda Completada, aparecen los botones "Cargar propietario" y "Cargar propiedad", que abren el alta correspondiente ya precargada con los datos de la solicitud — solo falta revisar y confirmar, no se crea nada automáticamente.',
   },
   {
     titulo: 'Leads y Agenda',
@@ -58,7 +58,7 @@ export const temasAyuda: TemaAyuda[] = [
   },
   {
     titulo: 'Notificaciones automáticas',
-    texto: 'El sistema avisa solo por email y WhatsApp ante los eventos importantes: nuevo contrato, cobro registrado, aumento de cuota, vencimiento próximo, cambio de estado del contrato, gasto a cargo, liquidación transferida. Cada propietario/inquilino elige qué avisos quiere recibir y por qué medio.',
+    texto: 'El sistema avisa solo por email y WhatsApp ante los eventos importantes: nuevo contrato, cobro registrado, aumento de cuota, vencimiento próximo, cambio de estado del contrato, gasto a cargo, liquidación transferida, y comisión generada/pagada (al agente). Cada propietario, inquilino y agente elige qué avisos quiere recibir y por qué medio desde su propia ficha.',
   },
   {
     titulo: 'Autocompletar comprobante con Inteligencia Artificial',
@@ -66,15 +66,23 @@ export const temasAyuda: TemaAyuda[] = [
   },
   {
     titulo: 'Bot de WhatsApp',
-    texto: 'Cualquier persona interesada (no hace falta que esté registrada) puede escribirle al WhatsApp de la inmobiliaria preguntando, por ejemplo, "¿hay casas en alquiler con cochera?", y el sistema responde al instante con las propiedades disponibles que coinciden — las 24 horas, sin que nadie tenga que atender.\n\nAdemás, un inquilino o propietario ya registrado puede pedir por ese mismo WhatsApp el link de su Portal de autoservicio en cualquier momento (por ejemplo, si lo perdió), sin tener que llamar a la inmobiliaria. Para que funcione: cuando generás el link por primera vez (botón "Copiar link del portal" en Inquilinos/Propietarios), el sistema también te muestra una clave de 6 dígitos — pasásela a esa persona junto con el link. De ahí en más, cuando le escriba esa clave al WhatsApp de la inmobiliaria, el sistema la reconoce por su número de teléfono y, si la clave coincide, le manda el link al instante.',
+    texto: 'Cualquier persona interesada (no hace falta que esté registrada) puede escribirle al WhatsApp de la inmobiliaria preguntando, por ejemplo, "¿hay casas en alquiler con cochera?", y el sistema responde al instante con las propiedades disponibles que coinciden — las 24 horas, sin que nadie tenga que atender.\n\nAdemás, un inquilino o propietario ya registrado puede pedir por ese mismo WhatsApp el link de su Portal de autoservicio en cualquier momento (por ejemplo, si lo perdió), sin tener que llamar a la inmobiliaria. Para que funcione: cuando generás el link por primera vez (botón "Copiar link del portal" en Inquilinos/Propietarios), el sistema también te muestra una clave de 6 dígitos — pasásela a esa persona junto con el link. De ahí en más, cuando le escriba esa clave al WhatsApp de la inmobiliaria, el sistema la reconoce por su número de teléfono y, si la clave coincide, le manda el link al instante.\n\nSi en algún momento sospechás que esa clave se filtró, podés generar una nueva sin tocar el link: volvé a copiar el link de esa persona y, en el mismo cartel donde aparece la clave, usá la opción "¿Se filtró? Generar una clave nueva".',
   },
   {
     titulo: 'Portal de autoservicio',
-    texto: 'Propietarios e inquilinos pueden consultar su estado de cuenta (pagos, deuda, próximos vencimientos) por su cuenta, sin necesidad de llamar a la inmobiliaria.',
+    texto: 'Propietarios e inquilinos pueden consultar su estado de cuenta por su cuenta, sin necesidad de llamar a la inmobiliaria — se accede con un link único (sin usuario ni contraseña) que se genera desde la ficha de cada uno. El inquilino ve dos totales grandes (cuánto lleva pagado y cuánto le falta), la próxima cuota con el botón de pago online si está activado, y una bitácora con los movimientos reales que ya pasaron (cuotas pagadas y gastos a su cargo) — no lista todo el plan de cuotas futuras, solo lo que ya ocurrió. El propietario ve el detalle de sus liquidaciones, con cada transferencia recibida y gasto descontado.',
   },
   {
     titulo: 'Cobro online del alquiler (Mercado Pago)',
     texto: 'El inquilino puede pagar su cuota con tarjeta directamente desde el Portal de autoservicio, sin transferencias ni efectivo. Para activarlo, la inmobiliaria solo tiene que copiar su propio Access Token desde su cuenta de Mercado Pago (Tu negocio → Configuración → Credenciales) y pegarlo en Configuración → Cobro online. Una vez cargado, el botón "Pagar ahora" aparece solo en el Portal del inquilino. El dinero entra directo a la cuenta de Mercado Pago de la inmobiliaria — nunca pasa por el sistema. Cuando el inquilino paga, el sistema se entera solo y registra el cobro automáticamente, emitiendo el recibo igual que si lo hubiera cargado un empleado a mano.',
+  },
+  {
+    titulo: 'Logs',
+    texto: 'Registro de todo lo que hacen solos los procesos automáticos del sistema (traer los índices del Banco Central, enviar recordatorios de vencimiento, etc.), sin que nadie tenga que entrar a mirar nada técnico. Si algo sale bien, queda una línea informativa; si algo falla, queda marcado como error con el detalle — es el primer lugar para mirar si algo automático no se ve reflejado donde debería.',
+  },
+  {
+    titulo: 'Auditoría',
+    texto: 'Historial de quién hizo qué y cuándo, en cada cambio importante (altas, modificaciones, bajas) de propiedades, contratos, pagos, etc. — para poder reconstruir qué pasó ante cualquier duda.',
   },
   {
     titulo: 'Roles y permisos',
