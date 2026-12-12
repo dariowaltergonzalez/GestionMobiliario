@@ -263,6 +263,14 @@ número de WhatsApp, sin tener que pedírselo a la inmobiliaria a mano cada vez 
     inquilino/propietario.
 - **Flujo**: si el número coincide y el mensaje (solo los dígitos que contiene) es igual a la
   `ClavePortal` real → responde con el link de su Portal (Inquilino o Propietario, cada uno el suyo).
+  **Para el Inquilino (agregado 2026-12-11), esa respuesta además resuelve la deuda ahí mismo**, sin
+  pedirle un segundo mensaje — cada mensaje de WhatsApp es independiente, no hay "conversación" que
+  recordar entre uno y otro, así que la única respuesta posible tiene que traer todo de una. Si tiene
+  una cuota pendiente/atrasada, contesta el monto (con el punitorio ya sumado si corresponde) y el
+  período; si no vencida, el monto y la fecha de vencimiento; si está al día, lo dice explícitamente;
+  si no tiene contrato Vigente, también lo aclara. Siempre termina con el link del Portal para el
+  detalle completo o para pagar. Para el Propietario esto no se tocó — sigue devolviendo solo el link
+  (no tiene sentido "deuda" de su lado, lo suyo son liquidaciones a cobrar, no implementado todavía).
   Si no coincide pero **parece** un intento de clave (6 dígitos), cuenta como intento fallido
   (`IntentosFallidosClavePortal`); si no parece ni una clave ni una búsqueda de propiedades, invita a
   mandar la clave. Si el mensaje SÍ es una búsqueda de propiedades (lo decide la misma IA de
