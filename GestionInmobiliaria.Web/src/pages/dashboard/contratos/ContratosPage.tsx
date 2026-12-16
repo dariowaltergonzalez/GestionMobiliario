@@ -21,11 +21,12 @@ import type { ApiResponse } from '../../../types/api'
 // ─── helpers ────────────────────────────────────────────────────────────────
 
 interface PropiedadCombo {
-  id: number; direccion: string; estado: string
+  id: number; direccion: string; estado: string; operacion: string
   propietarioId: number
   propietarioNombre: string; propietarioApellido: string
   propietarioDni?: string; propietarioTelefono?: string; propietarioEmail?: string
   propietarioDireccion?: string; propietarioBanco?: string; propietarioCbu?: string; propietarioCuit?: string
+  precioAlquiler?: number | null; precioVenta?: number | null
 }
 interface AgenteCombo { id: number; nombreCompleto: string }
 interface InquilinoCombo {
@@ -176,6 +177,7 @@ function ContratoForm({ contrato, onGuardado, onCerrar }: {
     periodicidadAjusteMeses: contrato?.periodicidadAjusteMeses ? String(contrato.periodicidadAjusteMeses) : '',
     ajusteAutomatico: contrato?.ajusteAutomatico ?? false,
     diaVencimientoPago: contrato?.diaVencimientoPago ? String(contrato.diaVencimientoPago) : '',
+    mesInicioCuota: contrato ? (contrato.mesInicioCuota === 'MesSiguiente' ? '2' : '1') : '1',
     comisionLocadorPorcentaje: contrato?.comisionLocadorPorcentaje != null ? String(contrato.comisionLocadorPorcentaje) : '',
     comisionLocadorMonto: contrato?.comisionLocadorMonto != null ? String(contrato.comisionLocadorMonto) : '',
     comisionLocatarioPorcentaje: contrato?.comisionLocatarioPorcentaje != null ? String(contrato.comisionLocatarioPorcentaje) : '',
@@ -210,6 +212,7 @@ function ContratoForm({ contrato, onGuardado, onCerrar }: {
 
   const handlePropiedadChange = (propId: string) => {
     const prop = propiedades.find(p => String(p.id) === propId)
+    const sugerido = prop?.[form.tipo === '2' ? 'precioVenta' : 'precioAlquiler']
     setForm(prev => ({
       ...prev,
       propiedadId: propId,
@@ -223,6 +226,7 @@ function ContratoForm({ contrato, onGuardado, onCerrar }: {
       locadorBanco: prop?.propietarioBanco ?? prev.locadorBanco,
       locadorCbu: prop?.propietarioCbu ?? prev.locadorCbu,
       locadorCuit: prop?.propietarioCuit ?? prev.locadorCuit,
+      montoBase: !prev.montoBase && sugerido ? String(sugerido) : prev.montoBase,
     }))
   }
 
@@ -283,6 +287,7 @@ function ContratoForm({ contrato, onGuardado, onCerrar }: {
         periodicidadAjusteMeses: form.periodicidadAjusteMeses ? Number(form.periodicidadAjusteMeses) : undefined,
         ajusteAutomatico: form.ajusteAutomatico,
         diaVencimientoPago: form.diaVencimientoPago ? Number(form.diaVencimientoPago) : undefined,
+        mesInicioCuota: Number(form.mesInicioCuota),
         comisionLocadorPorcentaje: form.comisionLocadorPorcentaje ? Number(form.comisionLocadorPorcentaje) : undefined,
         comisionLocadorMonto: form.comisionLocadorMonto ? Number(form.comisionLocadorMonto) : undefined,
         comisionLocatarioPorcentaje: form.comisionLocatarioPorcentaje ? Number(form.comisionLocatarioPorcentaje) : undefined,
@@ -359,9 +364,16 @@ function ContratoForm({ contrato, onGuardado, onCerrar }: {
                 {propiedades.map(p => {
                   const esLaDelContrato = contrato?.propiedadId === p.id
                   const noDisponible = p.estado !== 'Disponible' && !esLaDelContrato
+                  const noCoincideOperacion = !esLaDelContrato && p.operacion !== 'AlquilerOVenta' &&
+                    ((form.tipo === '1' && p.operacion === 'Venta') || (form.tipo === '2' && p.operacion === 'Alquiler'))
+                  const disabled = noDisponible || noCoincideOperacion
+                  const motivos = [
+                    noDisponible ? `${p.estado} — no disponible` : null,
+                    noCoincideOperacion ? (form.tipo === '1' ? 'en venta, no para alquiler' : 'en alquiler, no para venta') : null,
+                  ].filter(Boolean).join(', ')
                   return (
-                    <option key={p.id} value={p.id} disabled={noDisponible}>
-                      {p.direccion}{noDisponible ? ` (${p.estado} — no disponible)` : ''}
+                    <option key={p.id} value={p.id} disabled={disabled}>
+                      {p.direccion}{motivos ? ` (${motivos})` : ''}
                     </option>
                   )
                 })}
@@ -524,6 +536,18 @@ function ContratoForm({ contrato, onGuardado, onCerrar }: {
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">Día vencimiento pago</label>
                   <input type="number" min={1} max={31} value={form.diaVencimientoPago} onChange={e => set('diaVencimientoPago', e.target.value)} className={inp} placeholder="Ej: 5" />
+                </div>
+              )}
+              {form.tipo === '1' && (
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Cuota 1 arranca en</label>
+                  <select value={form.mesInicioCuota} onChange={e => set('mesInicioCuota', e.target.value)} className={inp} disabled={!!contrato}>
+                    <option value="1">Este mes</option>
+                    <option value="2">Mes siguiente</option>
+                  </select>
+                  {!!contrato && (
+                    <p className="text-xs text-gray-400 mt-1">No se puede cambiar una vez generadas las cuotas.</p>
+                  )}
                 </div>
               )}
             </div>

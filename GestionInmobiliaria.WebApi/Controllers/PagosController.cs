@@ -174,12 +174,12 @@ public class PagosController : ControllerBase
         var candidatos = await _context.Pagos
             .Where(p => p.Activo && (p.Estado == EstadoPago.Pendiente || p.Estado == EstadoPago.Atrasado) &&
                         p.Contrato.Activo && p.Contrato.Estado == EstadoContrato.Vigente)
-            .Select(p => new { p.Periodo, p.MontoEsperado, p.Contrato.DiaVencimientoPago })
+            .Select(p => new { p.Periodo, p.MontoEsperado, p.Contrato.DiaVencimientoPago, p.Contrato.FechaInicio })
             .ToListAsync();
 
         var hoy = DateTime.UtcNow.Date;
         var enMora = candidatos
-            .Where(p => VencimientoCalculator.Calcular(p.Periodo, p.DiaVencimientoPago) is { } v && v.Date < hoy)
+            .Where(p => VencimientoCalculator.Calcular(p.Periodo, p.DiaVencimientoPago, p.FechaInicio) is { } v && v.Date < hoy)
             .ToList();
 
         return Ok(ApiResponse<MorosidadDto>.Ok(new MorosidadDto
@@ -222,7 +222,7 @@ public class PagosController : ControllerBase
             {
                 pago.MontoPunitorioCobrado = punitorio.Monto;
                 pago.DiasAtrasoPunitorioCobrado = punitorio.DiasAtraso;
-                pago.FechaVencimientoPunitorioCobrado = VencimientoCalculator.Calcular(pago.Periodo, pago.Contrato!.DiaVencimientoPago);
+                pago.FechaVencimientoPunitorioCobrado = VencimientoCalculator.Calcular(pago.Periodo, pago.Contrato!.DiaVencimientoPago, pago.Contrato.FechaInicio);
                 pago.DetallePunitorioCobrado = punitorio.TasaUsada;
             }
         }

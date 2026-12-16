@@ -42,6 +42,16 @@ public enum MedioPago
     MercadoPago = 5,
 }
 
+// Desde qué mes arranca a generarse la cuota 1 — ver GenerarPagosAsync en ContratoRepository.
+// Pensado para el caso típico de un contrato que arranca a mitad de mes, después del día de
+// vencimiento pactado: en vez de que el sistema intente adivinarlo comparando fechas, el agente
+// elige explícitamente al crear el contrato (ver docs/logica-negocio.md, sección CONTRATO).
+public enum MesInicioCuota
+{
+    EsteMes = 1,
+    MesSiguiente = 2,
+}
+
 public class Contrato : IAuditable
 {
     public int Id { get; set; }
@@ -93,6 +103,7 @@ public class Contrato : IAuditable
     public TipoAjuste TipoAjuste { get; set; } = TipoAjuste.Fijo;
     public int? PeriodicidadAjusteMeses { get; set; }
     public int? DiaVencimientoPago { get; set; }
+    public MesInicioCuota MesInicioCuota { get; set; } = MesInicioCuota.EsteMes;
 
     // Comisiones (doble: puede cobrar a ambas partes)
     public decimal? ComisionLocadorPorcentaje { get; set; }

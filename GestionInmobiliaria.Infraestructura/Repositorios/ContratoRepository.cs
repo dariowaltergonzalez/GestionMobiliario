@@ -252,6 +252,8 @@ public class ContratoRepository : IContratoRepository
         if (contrato.FechaFin is null) return;
 
         var inicio = new DateTime(contrato.FechaInicio.Year, contrato.FechaInicio.Month, 1);
+        if (contrato.MesInicioCuota == MesInicioCuota.MesSiguiente)
+            inicio = inicio.AddMonths(1);
         var fin = new DateTime(contrato.FechaFin.Value.Year, contrato.FechaFin.Value.Month, 1);
         var numero = 1;
         var fecha = inicio;

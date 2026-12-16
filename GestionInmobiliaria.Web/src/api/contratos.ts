@@ -127,6 +127,7 @@ export interface ContratoDto {
   tipoAjuste: string
   periodicidadAjusteMeses: number | null
   diaVencimientoPago: number | null
+  mesInicioCuota: string
   comisionLocadorPorcentaje: number | null
   comisionLocadorMonto: number | null
   comisionLocatarioPorcentaje: number | null
@@ -196,6 +197,7 @@ export interface CreateContratoRequest {
   periodicidadAjusteMeses?: number
   ajusteAutomatico: boolean
   diaVencimientoPago?: number
+  mesInicioCuota: number
   comisionLocadorPorcentaje?: number
   comisionLocadorMonto?: number
   comisionLocatarioPorcentaje?: number

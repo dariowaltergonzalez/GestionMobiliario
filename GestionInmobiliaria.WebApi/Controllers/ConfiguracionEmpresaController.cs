@@ -16,13 +16,21 @@ public class ConfiguracionEmpresaController : ControllerBase
 
     public ConfiguracionEmpresaController(ApplicationDbContext context) => _context = context;
 
+    // Bug real encontrado probando con un segundo tenant (2026-12-12): este endpoint agarraba
+    // CUALQUIER fila de ConfiguracionEmpresa sin filtrar por tenant — nunca se notó porque hasta
+    // ahora solo existía un tenant real con la config cargada. Si hay un tenant resuelto (JWT del
+    // dashboard logueado, o X-Tenant), se filtra por ese. Si no (visitante anónimo de la landing
+    // pública, que hoy no manda ningún tenant), se mantiene el comportamiento viejo — la landing
+    // pública multi-tenant de verdad queda pendiente, es un tema más grande aparte.
     [HttpGet("publica")]
     [AllowAnonymous]
     public async Task<IActionResult> GetPublica()
     {
-        var config = await _context.ConfiguracionEmpresa
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync();
+        var tenantId = HttpContext.Items["TenantId"] as int?;
+
+        var config = tenantId.HasValue
+            ? await _context.ConfiguracionEmpresa.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.TenantId == tenantId.Value)
+            : await _context.ConfiguracionEmpresa.IgnoreQueryFilters().FirstOrDefaultAsync();
 
         var slug = config is not null
             ? await _context.Tenants

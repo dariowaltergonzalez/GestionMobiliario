@@ -624,6 +624,33 @@ corre 1 vez por día es `TasaMoratoriaSchedulerService` — pero ese actualiza l
 tabla `TasasMoratorias`), no calcula ningún punitorio; el cálculo en sí lee esa tabla al vuelo cuando
 alguien pide ver una cuota.
 
+### Vencimiento de la primera cuota y `MesInicioCuota` (2026-12-16)
+
+Encontrado probando con un segundo tenant: si `Contrato.FechaInicio` cae después del día de
+vencimiento pactado dentro de ese mismo mes (ej. arranca el 15, vencimiento pactado el día 10), la
+cuota 1 nacía "vencida" con punitorio el mismo día que se creaba el contrato — el vencimiento
+calculado (10) era anterior a que el contrato siquiera existiera (15).
+
+- **Fix en `VencimientoCalculator.Calcular`**: ahora recibe también `FechaInicio` del contrato; si
+  el vencimiento calculado para el período cae antes de esa fecha, se recalcula sobre el mes
+  siguiente. Nunca puede haber vencimiento (ni mora) antes de que el contrato exista. Afecta a los 5
+  lugares que llaman esta función: `PunitorioService`, `RecordatorioVencimientoService`,
+  `PagosController` (morosidad y cobro con punitorio) y `WhatsAppWebhookController`.
+- **Campo nuevo `Contrato.MesInicioCuota`** (enum `EsteMes` = 1 / `MesSiguiente` = 2, default
+  `EsteMes`): al armar un plan de cuotas de ejemplo para depurar el caso de arriba, se notó que
+  correr solo el *vencimiento* de la cuota 1 (dejándola igual "del mes de inicio") hacía que
+  terminara con el mismo vencimiento que la cuota 2 — dos filas con fechas idénticas, confuso en
+  cualquier plan de pagos impreso. En vez de que el sistema intente adivinar comparando fechas, se
+  le da la decisión al agente al crear el contrato: elige si la cuota 1 arranca en el mes de
+  `FechaInicio` o directamente en el mes siguiente. Solo aplica mientras el contrato está en
+  Borrador (no tiene sentido cambiarlo una vez generadas las cuotas) y solo es visible para
+  contratos de Locación.
+- **Pendiente, sin resolver todavía** (requiere validar con un agente inmobiliario real antes de
+  diseñar más): si la cuota 1 de cualquier contrato debería tratarse distinto de las demás —
+  exigible *antes* de entregar las llaves, junto con el depósito en garantía (tope legal: 1 mes,
+  art. 1196 CCyC) y un eventual mes adelantado — en vez de regirse por el mismo "vencimiento día X
+  dentro del mes" que las cuotas siguientes. Ver memoria `pendiente_vencimiento_cuota1_deposito.md`.
+
 ### Infraestructura de la tasa TIM
 
 - Entidad `TasaMoratoria` (`Dominio/Entidades/TasaMoratoria.cs`): `Fecha` (día que reporta el BCRA,

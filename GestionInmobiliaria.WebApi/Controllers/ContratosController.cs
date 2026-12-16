@@ -152,6 +152,7 @@ public class ContratosController : ControllerBase
         contrato.AjusteAutomatico = request.AjusteAutomatico;
         contrato.PorcentajeAjuste = request.PorcentajeAjuste;
         contrato.DiaVencimientoPago = request.DiaVencimientoPago;
+        contrato.MesInicioCuota = (MesInicioCuota)request.MesInicioCuota;
         contrato.ComisionLocadorPorcentaje = request.ComisionLocadorPorcentaje;
         contrato.ComisionLocadorMonto = request.ComisionLocadorMonto;
         contrato.ComisionLocatarioPorcentaje = request.ComisionLocatarioPorcentaje;
@@ -759,6 +760,7 @@ public class ContratosController : ControllerBase
         PeriodicidadAjusteMeses = r.PeriodicidadAjusteMeses,
         AjusteAutomatico = r.AjusteAutomatico,
         DiaVencimientoPago = r.DiaVencimientoPago,
+        MesInicioCuota = (MesInicioCuota)r.MesInicioCuota,
         ComisionLocadorPorcentaje = r.ComisionLocadorPorcentaje,
         ComisionLocadorMonto = r.ComisionLocadorMonto,
         ComisionLocatarioPorcentaje = r.ComisionLocatarioPorcentaje,
@@ -810,6 +812,7 @@ public class ContratosController : ControllerBase
         TipoAjuste = c.TipoAjuste.ToString(),
         PeriodicidadAjusteMeses = c.PeriodicidadAjusteMeses,
         DiaVencimientoPago = c.DiaVencimientoPago,
+        MesInicioCuota = c.MesInicioCuota.ToString(),
         ComisionLocadorPorcentaje = c.ComisionLocadorPorcentaje,
         ComisionLocadorMonto = c.ComisionLocadorMonto,
         ComisionLocatarioPorcentaje = c.ComisionLocatarioPorcentaje,

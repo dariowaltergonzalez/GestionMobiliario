@@ -44,6 +44,7 @@ public class ContratoDto
     public string TipoAjuste { get; set; } = string.Empty;
     public int? PeriodicidadAjusteMeses { get; set; }
     public int? DiaVencimientoPago { get; set; }
+    public string MesInicioCuota { get; set; } = string.Empty;
 
     public decimal? ComisionLocadorPorcentaje { get; set; }
     public decimal? ComisionLocadorMonto { get; set; }
@@ -164,6 +165,7 @@ public class CreateContratoRequest
     public int? PeriodicidadAjusteMeses { get; set; }
     public bool AjusteAutomatico { get; set; } = false;
     public int? DiaVencimientoPago { get; set; }
+    public int MesInicioCuota { get; set; } = 1;
 
     public decimal? ComisionLocadorPorcentaje { get; set; }
     public decimal? ComisionLocadorMonto { get; set; }

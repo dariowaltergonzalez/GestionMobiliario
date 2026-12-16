@@ -22,7 +22,7 @@ export const temasAyuda: TemaAyuda[] = [
   },
   {
     titulo: 'Cobros y pagos',
-    texto: 'Cada contrato genera sus cuotas automáticamente. Al registrar un cobro, se emite el recibo en PDF y se avisa por email/WhatsApp. Si una cuota se paga tarde, el sistema calcula solo el interés por mora (usando la tasa oficial del Banco Central), sin que nadie tenga que calcular nada a mano.',
+    texto: 'Cada contrato genera sus cuotas automáticamente. Al crear el contrato se puede elegir si la primera cuota arranca ese mismo mes o el mes siguiente — útil cuando el inquilino entra pasado el día de vencimiento habitual, para que la primera cuota no quede mal calculada. Al registrar un cobro, se emite el recibo en PDF y se avisa por email/WhatsApp. Si una cuota se paga tarde, el sistema calcula solo el interés por mora (usando la tasa oficial del Banco Central), sin que nadie tenga que calcular nada a mano.',
   },
   {
     titulo: 'Ajuste automático de cuotas',

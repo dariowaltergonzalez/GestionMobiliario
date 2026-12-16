@@ -982,6 +982,9 @@ namespace GestionInmobiliaria.Infraestructura.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<int>("MesInicioCuota")
+                        .HasColumnType("int");
+
                     b.Property<int>("Moneda")
                         .HasColumnType("int");
 
