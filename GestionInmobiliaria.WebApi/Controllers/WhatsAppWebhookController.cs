@@ -215,7 +215,7 @@ public class WhatsAppWebhookController : TwilioController
         }
 
         var montoCuota = FormatMoneda(proxima.MontoEsperado, contrato.Moneda);
-        var vencimiento = VencimientoCalculator.Calcular(proxima.Periodo, contrato.DiaVencimientoPago);
+        var vencimiento = VencimientoCalculator.Calcular(proxima.Periodo, contrato.DiaVencimientoPago, contrato.FechaInicio);
         var fechaTexto = vencimiento.HasValue ? $", vence el {vencimiento.Value:dd/MM}" : "";
         return $"Tu próxima cuota es de {montoCuota} ({mes}){fechaTexto}. Para ver el detalle o pagar: {link}";
     }

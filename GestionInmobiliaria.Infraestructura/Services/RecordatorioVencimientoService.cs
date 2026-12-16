@@ -74,7 +74,7 @@ public class RecordatorioVencimientoService : BackgroundService
 
             foreach (var pago in pagos)
             {
-                var fechaVencimiento = VencimientoCalculator.Calcular(pago.Periodo, pago.Contrato.DiaVencimientoPago)!.Value;
+                var fechaVencimiento = VencimientoCalculator.Calcular(pago.Periodo, pago.Contrato.DiaVencimientoPago, pago.Contrato.FechaInicio)!.Value;
                 var diasHastaVencimiento = (fechaVencimiento - hoy).Days;
 
                 if (diasHastaVencimiento < 0)

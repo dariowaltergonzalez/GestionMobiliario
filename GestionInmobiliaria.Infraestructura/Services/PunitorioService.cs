@@ -27,7 +27,7 @@ public class PunitorioService : IPunitorioService
         if (!contrato.AplicaPunitorios)
             return Cero;
 
-        var fechaVencimiento = VencimientoCalculator.Calcular(pago.Periodo, contrato.DiaVencimientoPago);
+        var fechaVencimiento = VencimientoCalculator.Calcular(pago.Periodo, contrato.DiaVencimientoPago, contrato.FechaInicio);
         if (fechaVencimiento is null)
             return Cero;
 
