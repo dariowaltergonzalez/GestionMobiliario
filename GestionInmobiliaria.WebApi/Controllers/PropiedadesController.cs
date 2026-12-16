@@ -307,6 +307,7 @@ public class PropiedadesController : ControllerBase
         id = p.Id,
         direccion = $"[{p.Codigo}] {p.Tipo} — {p.Direccion}{(p.Barrio != null ? ", " + p.Barrio : "")}",
         estado = p.Estado.ToString(),
+        operacion = p.Operacion.ToString(),
         propietarioId = p.Propietario.Id,
         propietarioNombre = p.Propietario.Nombre,
         propietarioApellido = p.Propietario.Apellido,
@@ -317,6 +318,8 @@ public class PropiedadesController : ControllerBase
         propietarioBanco = p.Propietario.Banco,
         propietarioCbu = p.Propietario.CBU,
         propietarioCuit = p.Propietario.Cuit,
+        precioAlquiler = p.PrecioAlquiler,
+        precioVenta = p.PrecioVenta,
     };
 
     private static PropiedadPublicaDto MapToPublicaDto(Propiedad p) => new()
