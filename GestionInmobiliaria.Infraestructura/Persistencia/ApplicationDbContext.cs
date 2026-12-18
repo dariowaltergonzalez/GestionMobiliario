@@ -53,6 +53,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<IndiceIcl> IndicesIcl => Set<IndiceIcl>();
     public DbSet<IndiceUva> IndicesUva => Set<IndiceUva>();
     public DbSet<IndiceIpc> IndicesIpc => Set<IndiceIpc>();
+    public DbSet<ContactoWhatsApp> ContactosWhatsApp => Set<ContactoWhatsApp>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -436,6 +437,15 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
             e.HasKey(a => a.Id);
             e.Property(a => a.Origen).IsRequired().HasMaxLength(200);
             e.Property(a => a.Mensaje).IsRequired().HasMaxLength(2000);
+        });
+
+        // Sin HasQueryFilter a propósito: es una tabla de lookup cruzada entre tenants, no datos de
+        // un tenant particular (ver comentario en ContactoWhatsApp).
+        builder.Entity<ContactoWhatsApp>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.Property(c => c.TelefonoUltimosDigitos).IsRequired().HasMaxLength(8);
+            e.HasIndex(c => c.TelefonoUltimosDigitos).IsUnique();
         });
 
         builder.Entity<Contrato>(e =>

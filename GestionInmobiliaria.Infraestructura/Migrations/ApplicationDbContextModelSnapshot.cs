@@ -827,6 +827,36 @@ namespace GestionInmobiliaria.Infraestructura.Migrations
                     b.ToTable("ConfiguracionEmpresa");
                 });
 
+            modelBuilder.Entity("GestionInmobiliaria.Dominio.Entidades.ContactoWhatsApp", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaUltimoContacto")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TelefonoUltimosDigitos")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TelefonoUltimosDigitos")
+                        .IsUnique();
+
+                    b.ToTable("ContactosWhatsApp");
+                });
+
             modelBuilder.Entity("GestionInmobiliaria.Dominio.Entidades.Contrato", b =>
                 {
                     b.Property<int>("Id")

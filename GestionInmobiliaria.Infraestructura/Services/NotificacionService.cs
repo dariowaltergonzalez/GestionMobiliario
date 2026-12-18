@@ -1,8 +1,10 @@
 using System.Text.Json;
 using GestionInmobiliaria.Aplicacion.DTOs;
 using GestionInmobiliaria.Aplicacion.Services;
+using GestionInmobiliaria.Dominio.Common;
 using GestionInmobiliaria.Dominio.Entidades;
 using GestionInmobiliaria.Infraestructura.Persistencia;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace GestionInmobiliaria.Infraestructura.Services;
@@ -92,12 +94,45 @@ public class NotificacionService : INotificacionService
         {
             await _whatsApp.EnviarAsync(destinatario.TelefonoWhatsApp!, plantilla);
             await RegistrarAsync("ENVIADO_WHATSAPP", tema, destinatario.TelefonoWhatsApp, contexto);
+            await RegistrarContactoAsync(destinatario.TelefonoWhatsApp!, contexto.TenantId);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error al enviar WhatsApp. Tema={Tema} Destinatario={Telefono}", tema, destinatario.TelefonoWhatsApp);
             await RegistrarAsync("ERROR_WHATSAPP", tema, destinatario.TelefonoWhatsApp, contexto, ex.Message);
         }
+    }
+
+    // Recuerda qué tenant le escribió por última vez a este número — el bot de WhatsApp
+    // (WhatsAppWebhookController) lo usa como pista para resolver quién escribe sin tener que
+    // recorrer todos los tenants. Ver ContactoWhatsApp para el detalle completo.
+    private async Task RegistrarContactoAsync(string telefono, int tenantId)
+    {
+        var digitos = TelefonoNormalizer.UltimosDigitos(telefono);
+        if (digitos.Length < 8) return;
+
+        var contacto = await _context.ContactosWhatsApp
+            .FirstOrDefaultAsync(c => c.TelefonoUltimosDigitos == digitos);
+
+        var ahora = DateTime.UtcNow;
+        if (contacto is null)
+        {
+            _context.ContactosWhatsApp.Add(new ContactoWhatsApp
+            {
+                TelefonoUltimosDigitos = digitos,
+                TenantId = tenantId,
+                FechaCreacion = ahora,
+                FechaUltimoContacto = ahora,
+            });
+        }
+        else
+        {
+            contacto.TenantId = tenantId;
+            contacto.FechaUltimoContacto = ahora;
+        }
+
+        try { await _context.SaveChangesAsync(); }
+        catch (Exception ex) { _logger.LogError(ex, "No se pudo registrar el contacto de WhatsApp."); }
     }
 
     private async Task RegistrarAsync(string resultado, string tema, string? destinatarioIdentificador, NotificacionContexto contexto, string? motivo = null)
