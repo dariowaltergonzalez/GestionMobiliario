@@ -2,6 +2,7 @@ using System.Globalization;
 using GestionInmobiliaria.Aplicacion.Services;
 using GestionInmobiliaria.Dominio.Common;
 using GestionInmobiliaria.Dominio.Entidades;
+using static GestionInmobiliaria.Dominio.Common.TelefonoNormalizer;
 using GestionInmobiliaria.Dominio.Interfaces;
 using GestionInmobiliaria.Infraestructura.Persistencia;
 using Microsoft.AspNetCore.Authorization;
@@ -26,9 +27,12 @@ namespace GestionInmobiliaria.WebApi.Controllers;
 ///    propiedades".
 ///
 /// Twilio no manda el header X-Tenant que usa el resto del sistema (no hay HttpContext de un usuario
-/// logueado), así que por ahora el tenant a consultar es fijo por configuración
-/// (WhatsApp:TenantIdBot) — al pasar a producción real cada tenant tendría su propio número de
-/// WhatsApp Business y ahí sí se podría resolver por el campo "To" del mensaje.
+/// logueado). Para el caso 1 (persona identificada), el tenant se resuelve con
+/// <see cref="ContactoWhatsApp"/> (el último tenant que le escribió a ese número) y, si no hay
+/// pista, recorriendo todos los tenants activos — ver docs/logica-negocio.md, NOTIFICACIONES →
+/// "WhatsApp — multi-tenant". Para el caso 2 (búsqueda anónima) sigue sin haber forma de saber de
+/// qué inmobiliaria es un visitante desconocido — el tenant es fijo por configuración
+/// (WhatsApp:TenantIdBot) hasta que cada tenant tenga su propio número de WhatsApp Business.
 /// </summary>
 [ApiController]
 [Route("api/whatsapp")]
@@ -68,15 +72,9 @@ public class WhatsAppWebhookController : TwilioController
         if (string.IsNullOrWhiteSpace(mensaje))
             return MensajeAyuda;
 
-        var tenantId = _config.GetValue<int>("WhatsApp:TenantIdBot");
-        if (tenantId <= 0)
-        {
-            _logger.LogWarning("WhatsAppWebhookController: falta configurar WhatsApp:TenantIdBot.");
-            return MensajeAyuda;
-        }
-
-        var telefono = SoloDigitos(from);
-        var persona = telefono.Length >= 8 ? await BuscarPorTelefonoAsync(tenantId, telefono) : null;
+        var telefono = UltimosDigitos(from);
+        var encontrado = telefono.Length == 8 ? await BuscarPorTelefonoAsync(telefono) : null;
+        var persona = encontrado?.Persona;
 
         // Si el número es conocido y el mensaje ES la clave, resolvemos directo — ni hace falta
         // gastar en la llamada a la IA para esto.
@@ -123,11 +121,21 @@ public class WhatsAppWebhookController : TwilioController
         if (!consulta.EsBusquedaPropiedades)
             return MensajeAyuda;
 
+        // Recién acá hace falta el tenant fijo: la búsqueda pública de propiedades es anónima, no
+        // hay forma de identificar de qué inmobiliaria es un visitante desconocido (ver comentario
+        // de la clase). El caso 1 (persona identificada) de arriba nunca depende de esta config.
+        var tenantIdBot = _config.GetValue<int>("WhatsApp:TenantIdBot");
+        if (tenantIdBot <= 0)
+        {
+            _logger.LogWarning("WhatsAppWebhookController: falta configurar WhatsApp:TenantIdBot.");
+            return MensajeAyuda;
+        }
+
         Enum.TryParse<TipoOperacion>(consulta.Operacion, ignoreCase: true, out var operacion);
         Enum.TryParse<TipoPropiedad>(consulta.Tipo, ignoreCase: true, out var tipo);
 
         var resultados = await _propiedades.BuscarBotAsync(
-            tenantId,
+            tenantIdBot,
             consulta.Barrio,
             consulta.Ciudad,
             string.IsNullOrWhiteSpace(consulta.Operacion) ? null : operacion,
@@ -145,12 +153,43 @@ public class WhatsAppWebhookController : TwilioController
         return $"Encontramos {lista.Count} propiedad(es) disponible(s):\n\n{string.Join("\n\n", items)}";
     }
 
-    private async Task<PersonaPortalBot?> BuscarPorTelefonoAsync(int tenantId, string telefono)
+    // Resuelve en qué tenant está la persona dueña de este número, sin asumir un tenant fijo — ver
+    // comentario de la clase y docs/logica-negocio.md, NOTIFICACIONES → "WhatsApp — multi-tenant".
+    private async Task<(int TenantId, PersonaPortalBot Persona)?> BuscarPorTelefonoAsync(string telefono)
+    {
+        // Prueba primero el tenant que le escribió más recientemente a este número — más rápido, y
+        // alcanza siempre en el caso real (un número de verdad pertenece a un solo tenant).
+        var tenantSugerido = await _context.ContactosWhatsApp
+            .Where(c => c.TelefonoUltimosDigitos == telefono)
+            .Select(c => (int?)c.TenantId)
+            .FirstOrDefaultAsync();
+
+        if (tenantSugerido is int sugerido)
+        {
+            var personaSugerida = await BuscarEnTenantAsync(sugerido, telefono);
+            if (personaSugerida is not null) return (sugerido, personaSugerida);
+        }
+
+        // Sin pista, o la pista no encontró a nadie: recorre todos los tenants activos. En
+        // producción real esto solo importa la primera vez que escribe alguien de quien todavía no
+        // se registró ningún contacto saliente (ver ContactoWhatsApp).
+        var tenants = await _context.Tenants.Where(t => t.Activo).Select(t => t.Id).ToListAsync();
+        foreach (var tenantId in tenants)
+        {
+            if (tenantId == tenantSugerido) continue;
+            var persona = await BuscarEnTenantAsync(tenantId, telefono);
+            if (persona is not null) return (tenantId, persona);
+        }
+
+        return null;
+    }
+
+    private async Task<PersonaPortalBot?> BuscarEnTenantAsync(int tenantId, string telefono)
     {
         var inquilinos = await _context.Inquilinos.IgnoreQueryFilters()
             .Where(i => i.TenantId == tenantId && i.Activo && i.TokenPortal != null && i.TelefonoWhatsApp != null)
             .ToListAsync();
-        var inquilino = inquilinos.FirstOrDefault(i => CoincideTelefono(i.TelefonoWhatsApp!, telefono));
+        var inquilino = inquilinos.FirstOrDefault(i => Coincide(i.TelefonoWhatsApp!, telefono));
         if (inquilino is not null)
         {
             var linkInquilino = $"{FrontendBaseUrl()}/portal/inquilino/{inquilino.TokenPortal}";
@@ -166,7 +205,7 @@ public class WhatsAppWebhookController : TwilioController
         var propietarios = await _context.Propietarios.IgnoreQueryFilters()
             .Where(p => p.TenantId == tenantId && p.Activo && p.TokenPortal != null && p.TelefonoWhatsApp != null)
             .ToListAsync();
-        var propietario = propietarios.FirstOrDefault(p => CoincideTelefono(p.TelefonoWhatsApp!, telefono));
+        var propietario = propietarios.FirstOrDefault(p => Coincide(p.TelefonoWhatsApp!, telefono));
         if (propietario is not null)
         {
             var linkPropietario = $"{FrontendBaseUrl()}/portal/propietario/{propietario.TokenPortal}";
@@ -224,18 +263,6 @@ public class WhatsAppWebhookController : TwilioController
         moneda == Moneda.USD ? $"U$S {monto:N0}" : $"$ {monto:N0}";
 
     private string FrontendBaseUrl() => (_config["Frontend:BaseUrl"] ?? "").TrimEnd('/');
-
-    // Compara solo los últimos 8 dígitos — tolera diferencias de código de país o el 0/9 inicial
-    // entre cómo se cargó el teléfono a mano y cómo lo manda Twilio, sin arriesgar falsos positivos
-    // (8 dígitos de coincidencia exacta al final alcanza para no confundir dos números reales).
-    private static bool CoincideTelefono(string guardado, string entrante)
-    {
-        var g = SoloDigitos(guardado);
-        if (g.Length < 8 || entrante.Length < 8) return false;
-        return g[^8..] == entrante[^8..];
-    }
-
-    private static string SoloDigitos(string s) => new(s.Where(char.IsDigit).ToArray());
 
     private record PersonaPortalBot(
         string? ClavePortal, int IntentosFallidos, string LinkPortal,
