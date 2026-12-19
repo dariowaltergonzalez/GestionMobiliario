@@ -143,7 +143,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
         {
             e.HasKey(p => p.Id);
             e.Property(p => p.Codigo).IsRequired().HasMaxLength(20).HasDefaultValue(string.Empty);
-            e.HasIndex(p => p.Codigo).IsUnique();
+            // Único por tenant, no global: dos tenants distintos pueden generar el mismo código
+            // ahora que la numeración es un correlativo propio de cada uno (ver PropiedadRepository).
+            e.HasIndex(p => new { p.TenantId, p.Codigo }).IsUnique();
             e.Property(p => p.Direccion).IsRequired().HasMaxLength(300);
             e.Property(p => p.Barrio).HasMaxLength(100);
             e.Property(p => p.Ciudad).HasMaxLength(100);
@@ -452,7 +454,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
         {
             e.HasKey(c => c.Id);
             e.Property(c => c.Codigo).IsRequired().HasMaxLength(20);
-            e.HasIndex(c => c.Codigo).IsUnique();
+            // Único por tenant, no global: dos tenants distintos pueden generar el mismo código
+            // ahora que la numeración es un correlativo propio de cada uno (ver ContratoRepository).
+            e.HasIndex(c => new { c.TenantId, c.Codigo }).IsUnique();
             e.HasIndex(c => c.PropietarioRefId);
             e.HasIndex(c => c.InquilinoRefId);
             e.Property(c => c.LocadorNombre).IsRequired().HasMaxLength(100);
