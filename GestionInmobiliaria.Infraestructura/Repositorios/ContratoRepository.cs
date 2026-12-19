@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using GestionInmobiliaria.Aplicacion.Services;
 using GestionInmobiliaria.Dominio.Common;
 using GestionInmobiliaria.Dominio.Entidades;
@@ -81,8 +82,10 @@ public class ContratoRepository : IContratoRepository
         _context.Contratos.Add(contrato);
         await _context.SaveChangesAsync();
 
-        // Código post-save
-        contrato.Codigo = $"CON-{contrato.FechaCreacion.Year}-{contrato.Id:D4}";
+        // Código post-save: correlativo propio por tenant (no se reinicia por año, para no
+        // repetir código si dos contratos de un mismo tenant caen en años distintos).
+        var numero = await ObtenerProximoNumeroContratoAsync(contrato.TenantId);
+        contrato.Codigo = $"CON-{contrato.FechaCreacion.Year}-{numero:D4}";
 
         // Sincronizar estado de la propiedad
         await SincronizarEstadoPropiedadAsync(contrato);
@@ -104,6 +107,26 @@ public class ContratoRepository : IContratoRepository
         if (comisionGenerada is not null)
             NotificarComisionGenerada(comisionGenerada, contrato);
         return contrato;
+    }
+
+    private static readonly Regex NumeroContratoRegex = new(@"-(\d+)$", RegexOptions.Compiled);
+
+    // IgnoreQueryFilters: hay que contar también los contratos inactivos (anulados/dados de baja)
+    // de ese tenant para no repetir nunca un número ya usado.
+    private async Task<int> ObtenerProximoNumeroContratoAsync(int tenantId)
+    {
+        var codigos = await _context.Contratos
+            .IgnoreQueryFilters()
+            .Where(c => c.TenantId == tenantId)
+            .Select(c => c.Codigo)
+            .ToListAsync();
+
+        var maximo = codigos
+            .Select(c => NumeroContratoRegex.Match(c) is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0)
+            .DefaultIfEmpty(0)
+            .Max();
+
+        return maximo + 1;
     }
 
     public async Task<Contrato> UpdateAsync(Contrato contrato)

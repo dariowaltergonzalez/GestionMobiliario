@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using GestionInmobiliaria.Dominio.Common;
 using GestionInmobiliaria.Dominio.Entidades;
 using GestionInmobiliaria.Dominio.Interfaces;
@@ -122,11 +123,33 @@ public class PropiedadRepository : IPropiedadRepository
         _context.Propiedades.Add(propiedad);
         await _context.SaveChangesAsync();
 
-        // Generar código único usando el Id asignado por la BD
-        propiedad.Codigo = $"PRO-{propiedad.FechaCreacion.Year}-{propiedad.Id:D4}";
+        // Código post-save: correlativo propio por tenant (no se reinicia por año, para no
+        // repetir código si dos propiedades de un mismo tenant caen en años distintos).
+        var numero = await ObtenerProximoNumeroPropiedadAsync(propiedad.TenantId);
+        propiedad.Codigo = $"PRO-{propiedad.FechaCreacion.Year}-{numero:D4}";
         await _context.SaveChangesAsync();
 
         return propiedad;
+    }
+
+    private static readonly Regex NumeroPropiedadRegex = new(@"-(\d+)$", RegexOptions.Compiled);
+
+    // IgnoreQueryFilters: hay que contar también las propiedades dadas de baja de ese tenant
+    // para no repetir nunca un número ya usado.
+    private async Task<int> ObtenerProximoNumeroPropiedadAsync(int tenantId)
+    {
+        var codigos = await _context.Propiedades
+            .IgnoreQueryFilters()
+            .Where(p => p.TenantId == tenantId)
+            .Select(p => p.Codigo)
+            .ToListAsync();
+
+        var maximo = codigos
+            .Select(c => NumeroPropiedadRegex.Match(c) is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0)
+            .DefaultIfEmpty(0)
+            .Max();
+
+        return maximo + 1;
     }
 
     public async Task<Propiedad> UpdateAsync(Propiedad propiedad)

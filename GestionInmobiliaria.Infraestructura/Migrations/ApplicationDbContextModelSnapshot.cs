@@ -1067,9 +1067,6 @@ namespace GestionInmobiliaria.Infraestructura.Migrations
 
                     b.HasIndex("AgenteId");
 
-                    b.HasIndex("Codigo")
-                        .IsUnique();
-
                     b.HasIndex("InquilinoRefId");
 
                     b.HasIndex("PropiedadId");
@@ -1077,6 +1074,9 @@ namespace GestionInmobiliaria.Infraestructura.Migrations
                     b.HasIndex("PropietarioRefId");
 
                     b.HasIndex("ReservaId");
+
+                    b.HasIndex("TenantId", "Codigo")
+                        .IsUnique();
 
                     b.ToTable("Contratos");
                 });
@@ -2052,10 +2052,10 @@ namespace GestionInmobiliaria.Infraestructura.Migrations
 
                     b.HasIndex("AgenteId");
 
-                    b.HasIndex("Codigo")
-                        .IsUnique();
-
                     b.HasIndex("PropietarioId");
+
+                    b.HasIndex("TenantId", "Codigo")
+                        .IsUnique();
 
                     b.ToTable("Propiedades");
                 });
