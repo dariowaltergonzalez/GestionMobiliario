@@ -139,42 +139,72 @@ public class PortalController : ControllerBase
         if (string.IsNullOrWhiteSpace(empresa?.MercadoPagoAccessToken))
             return BadRequest(ApiResponse<PreferenciaPagoDto>.Fail("El cobro online no está disponible en este momento."));
 
-        var pago = await _context.Pagos.IgnoreQueryFilters()
-            .Include(p => p.Contrato).ThenInclude(c => c.Propiedad)
-            .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == pagoId);
-
-        // Mismo criterio de pertenencia que el resto del Portal: la cuota tiene que ser de ESTE
-        // inquilino y de un contrato Vigente — nunca confiar en que el pagoId del cliente sea válido.
-        if (pago is null || pago.Contrato.InquilinoRefId != inquilino.Id || pago.Contrato.Estado != EstadoContrato.Vigente)
-            return NotFound(ApiResponse<PreferenciaPagoDto>.Fail("Cuota no encontrada."));
-
-        if (pago.Estado == EstadoPago.Pagado)
-            return BadRequest(ApiResponse<PreferenciaPagoDto>.Fail("Esta cuota ya está pagada."));
-
         if (string.IsNullOrWhiteSpace(request.RetornoUrlBase))
             return BadRequest(ApiResponse<PreferenciaPagoDto>.Fail("Falta la URL de retorno."));
 
-        var punitorio = await _punitorio.CalcularAsync(pago);
-        var monto = pago.MontoEsperado + punitorio.Monto;
+        // "Un cobro por cuota": todo lo que sigue corre con la fila de la cuota bloqueada (UPDLOCK +
+        // HOLDLOCK). Si llegan dos pedidos casi juntos para la misma cuota (doble clic, doble
+        // pestaña, reintento), el segundo queda esperando acá a que el primero termine y commitee, en
+        // vez de correr en paralelo y terminar generando dos links de pago válidos distintos — ver
+        // docs/logica-negocio.md, sección PAGOS. EnableRetryOnFailure (Program.cs) exige que una
+        // transacción manual vaya envuelta en la execution strategy, igual que en
+        // ContratoRepository.UpdateWithDetallesAsync.
+        var strategy = _context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync<IActionResult>(async () =>
+        {
+            await using var transaccion = await _context.Database.BeginTransactionAsync();
 
-        var separador = request.RetornoUrlBase.Contains('?') ? "&" : "?";
-        var notificationUrl = $"{Request.Scheme}://{Request.Host}/api/webhooks/mercadopago?tenantId={tenantId}";
+            // UPDATE no-op solo para tomar el UPDLOCK sobre esta fila puntual — patrón estándar de
+            // SQL Server para bloquear una fila sin cambiar sus datos. No puede ser "Id = Id": SQL
+            // Server rechaza escribir sobre una columna IDENTITY aunque sea al mismo valor.
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE Pagos WITH (UPDLOCK, HOLDLOCK) SET TenantId = TenantId WHERE Id = {pagoId} AND TenantId = {tenantId}");
 
-        var resultado = await _mercadoPago.CrearPreferenciaAsync(
-            accessToken: empresa.MercadoPagoAccessToken,
-            externalReference: pago.Id.ToString(),
-            titulo: $"Cuota {pago.NumeroCuota} — {pago.Contrato.Propiedad.Direccion}",
-            monto: monto,
-            moneda: pago.Contrato.Moneda.ToString(),
-            notificationUrl: notificationUrl,
-            successUrl: $"{request.RetornoUrlBase}{separador}pago=exito&pagoId={pago.Id}",
-            pendingUrl: $"{request.RetornoUrlBase}{separador}pago=pendiente&pagoId={pago.Id}",
-            failureUrl: $"{request.RetornoUrlBase}{separador}pago=error&pagoId={pago.Id}");
+            var pago = await _context.Pagos.IgnoreQueryFilters()
+                .Include(p => p.Contrato).ThenInclude(c => c.Propiedad)
+                .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == pagoId);
 
-        if (resultado.InitPoint is null)
-            return BadRequest(ApiResponse<PreferenciaPagoDto>.Fail(resultado.Error ?? "No se pudo iniciar el pago."));
+            // Mismo criterio de pertenencia que el resto del Portal: la cuota tiene que ser de ESTE
+            // inquilino y de un contrato Vigente — nunca confiar en que el pagoId del cliente sea válido.
+            if (pago is null || pago.Contrato.InquilinoRefId != inquilino.Id || pago.Contrato.Estado != EstadoContrato.Vigente)
+                return NotFound(ApiResponse<PreferenciaPagoDto>.Fail("Cuota no encontrada."));
 
-        return Ok(ApiResponse<PreferenciaPagoDto>.Ok(new PreferenciaPagoDto { InitPoint = resultado.InitPoint }));
+            if (pago.Estado == EstadoPago.Pagado)
+                return BadRequest(ApiResponse<PreferenciaPagoDto>.Fail("Esta cuota ya está pagada."));
+
+            var punitorio = await _punitorio.CalcularAsync(pago);
+            var monto = pago.MontoEsperado + punitorio.Monto;
+
+            // Reutilizar el link ya generado si el monto no cambió desde la última vez (el punitorio
+            // por mora varía día a día) — evita crear un segundo link válido para la misma cuota, y de
+            // paso nos ahorramos la llamada a Mercado Pago.
+            if (pago.MercadoPagoInitPoint is not null && pago.MercadoPagoPreferenciaMonto == monto)
+                return Ok(ApiResponse<PreferenciaPagoDto>.Ok(new PreferenciaPagoDto { InitPoint = pago.MercadoPagoInitPoint }));
+
+            var separador = request.RetornoUrlBase.Contains('?') ? "&" : "?";
+            var notificationUrl = $"{Request.Scheme}://{Request.Host}/api/webhooks/mercadopago?tenantId={tenantId}";
+
+            var resultado = await _mercadoPago.CrearPreferenciaAsync(
+                accessToken: empresa.MercadoPagoAccessToken,
+                externalReference: pago.Id.ToString(),
+                titulo: $"Cuota {pago.NumeroCuota} — {pago.Contrato.Propiedad.Direccion}",
+                monto: monto,
+                moneda: pago.Contrato.Moneda.ToString(),
+                notificationUrl: notificationUrl,
+                successUrl: $"{request.RetornoUrlBase}{separador}pago=exito&pagoId={pago.Id}",
+                pendingUrl: $"{request.RetornoUrlBase}{separador}pago=pendiente&pagoId={pago.Id}",
+                failureUrl: $"{request.RetornoUrlBase}{separador}pago=error&pagoId={pago.Id}");
+
+            if (resultado.InitPoint is null)
+                return BadRequest(ApiResponse<PreferenciaPagoDto>.Fail(resultado.Error ?? "No se pudo iniciar el pago."));
+
+            pago.MercadoPagoInitPoint = resultado.InitPoint;
+            pago.MercadoPagoPreferenciaMonto = monto;
+            await _context.SaveChangesAsync();
+            await transaccion.CommitAsync();
+
+            return Ok(ApiResponse<PreferenciaPagoDto>.Ok(new PreferenciaPagoDto { InitPoint = resultado.InitPoint }));
+        });
     }
 
     [HttpGet("propietario/{token}")]

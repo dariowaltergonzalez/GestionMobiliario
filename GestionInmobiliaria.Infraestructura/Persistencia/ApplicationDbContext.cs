@@ -513,6 +513,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
             e.Property(p => p.Observaciones).HasMaxLength(1000);
             e.Property(p => p.MontoPunitorioCobrado).HasColumnType("decimal(18,2)");
             e.Property(p => p.DetallePunitorioCobrado).HasMaxLength(500);
+            e.Property(p => p.MercadoPagoInitPoint).HasMaxLength(500);
+            e.Property(p => p.MercadoPagoPreferenciaMonto).HasColumnType("decimal(18,2)");
             e.HasOne(p => p.Contrato)
              .WithMany(c => c.Pagos)
              .HasForeignKey(p => p.ContratoId)
