@@ -537,7 +537,7 @@ public class PagoRepository : IPagoRepository
         // Con EnableRetryOnFailure activo (ver Program.cs), una transacción manual tiene que ir
         // envuelta en la execution strategy de EF — si no, tira una excepción en runtime la primera
         // vez que se llama este método ("user-initiated transactions" no soportadas por la
-        // estrategia de reintento). Es el único lugar del código con una transacción manual.
+        // estrategia de reintento). Mismo patrón en PortalController.CrearPreferenciaPago.
         var lista = nuevosDetalles.ToList();
         var strategy = _context.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>

@@ -1843,6 +1843,13 @@ namespace GestionInmobiliaria.Infraestructura.Migrations
                     b.Property<DateTime?>("FechaVencimientoPunitorioCobrado")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("MercadoPagoInitPoint")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal?>("MercadoPagoPreferenciaMonto")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("MontoEsperado")
                         .HasColumnType("decimal(18,2)");
 

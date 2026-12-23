@@ -207,6 +207,14 @@ public class Pago : IAuditable
     public DateTime? FechaVencimientoPunitorioCobrado { get; set; }
     public string? DetallePunitorioCobrado { get; set; }
 
+    // Último link de pago online (Mercado Pago Checkout Pro) generado para esta cuota, con el monto
+    // que tenía en ese momento. Se reutiliza mientras el monto no cambie (el punitorio por mora varía
+    // día a día) en vez de generar un link nuevo en cada clic — evita que el inquilino termine
+    // pagando dos veces la misma cuota con dos links distintos (ver PortalController, "un cobro por
+    // cuota" en docs/logica-negocio.md sección PAGOS).
+    public string? MercadoPagoInitPoint { get; set; }
+    public decimal? MercadoPagoPreferenciaMonto { get; set; }
+
     public bool Activo { get; set; } = true;
     public DateTime FechaCreacion { get; set; }
     public DateTime FechaActualizacion { get; set; }
