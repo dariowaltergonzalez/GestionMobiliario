@@ -1006,6 +1006,28 @@ entra directo a SU cuenta. Si el token no está configurado, el botón simplemen
   aviso, una cuota ya Pagada no se vuelve a tocar (verificado en vivo, reenviando el mismo aviso dos
   veces: no duplica el `PagoDetalle` ni la `Liquidacion`). Siempre devuelve 200, incluso si no hay nada
   para procesar, para que Mercado Pago no reintente infinitamente.
+- **"Un cobro por cuota" — evitar el doble cobro por doble clic (agregado 2026-12-23)**: cada clic en
+  "Pagar ahora" generaba un link de Checkout Pro nuevo, sin chequear si ya había uno vigente para esa
+  cuota. Si el inquilino hacía doble clic, abría dos pestañas, o reintentaba, terminaba con dos links
+  válidos distintos para la misma cuota — y si llegaba a pagar en los dos, el sistema solo se
+  enteraba del primero (el segundo aviso "approved" quedaba silenciosamente ignorado por el chequeo
+  de idempotencia de arriba, sin dejar rastro del cobro de más para que la inmobiliaria lo note y
+  reintegre). Se investigó cómo lo resuelven Stripe/Checkout.com (clave de idempotencia que el
+  backend manda a la API de pagos) y se confirmó que **Mercado Pago no ofrece esa clave para el
+  endpoint de preferencias** que usa esta app (`checkout/preferences`) — solo para su API de
+  Pagos/Reembolsos y la Orders API más nueva. La protección se armó del lado de la app, en
+  `PortalController.CrearPreferenciaPago`, con dos capas:
+  - Se guarda el último link generado por cuota (`Pago.MercadoPagoInitPoint` +
+    `MercadoPagoPreferenciaMonto`) y se reutiliza mientras el monto no cambió (el punitorio por mora
+    varía día a día) — así una recarga de página o un reintento más tarde el mismo día no genera un
+    segundo link, y de paso se ahorra la llamada a Mercado Pago.
+  - Toda la operación corre con la fila de la cuota bloqueada (`UPDATE ... WITH (UPDLOCK, HOLDLOCK)`
+    sobre una columna que no sea la IDENTITY, dentro de una transacción envuelta en la execution
+    strategy de EF por `EnableRetryOnFailure`, mismo patrón que
+    `ContratoRepository.UpdateWithDetallesAsync`): si llegan dos pedidos casi simultáneos (doble
+    clic), el segundo queda esperando a que el primero termine y commitee, y reutiliza el mismo link
+    en vez de correr en paralelo y generar dos preferencias distintas. Probado en local lanzando dos
+    pedidos en paralelo para la misma cuota: terminan con un único link persistido.
 - **`IPagoCobroService` (`PosCobroAsync`)**: todo lo que pasa después de marcar una cuota Pagada
   (generar la `Liquidacion` al propietario si corresponde, mandar el recibo por email/WhatsApp) estaba
   escrito a mano adentro de `PagosController.UpdatePago`. Se extrajo a este servicio compartido para
